@@ -267,11 +267,11 @@
             </div>
           </div>
 
-          <div class="flex items-center gap-2">
+          <div class="flex items-center gap-2 flex-wrap justify-end">
             <span id="lobby-status-pill" class="px-2.5 py-1 rounded-full bg-white/80 border border-[#2c3520]/40 text-xs font-black text-[#141a0c]">
               ⏳ Opening room...
             </span>
-            <button id="btn-leave-lobby" type="button" class="px-3 py-1.5 rounded bg-red-800 hover:bg-red-700 text-white text-xs font-black cursor-pointer">
+            <button id="btn-leave-lobby" type="button" class="px-3 py-1.5 rounded bg-red-800 hover:bg-red-700 text-white text-xs font-black cursor-pointer shrink-0">
               ← Leave Lobby
             </button>
           </div>
@@ -1233,10 +1233,19 @@
           listEl.innerHTML = '';
           const isGuest = isOnlineLobby && net.active && !net.isHost;
 
+          if (isGuest && !net.hasSyncedLobby) {
+            listEl.innerHTML = `
+              <div class="bg-white/85 border border-[#2c3520]/40 rounded-lg px-3 py-3 text-center text-xs font-black text-[#18200f]">
+                ⏳ Connecting to Host's lobby...
+              </div>
+            `;
+            return;
+          }
+
           roster.forEach((slot, i) => {
             const ch = CHASSIS_CATALOG.find(c => c.id === (slot.profile?.chassis || 'm26')) || CHASSIS_CATALOG[0];
             const shortCh = ch.name.split(' ')[0];
-            const isRemotePeer = Boolean(slot.isRemote);
+            const isRemotePeer = Boolean(slot.isRemote) || (isGuest && i !== net.myPlayerIdx && slot.type === 'human');
             const canEditName = !isRemotePeer && (!isGuest || i === net.myPlayerIdx);
             const canEditTank = !isRemotePeer && (!isGuest || i === net.myPlayerIdx);
             const canChangeRole = !isGuest && i > 0 && !isRemotePeer;
@@ -1507,37 +1516,204 @@
           renderLocalRoster();
         }
 
-        /* ==================== PEERJS MULTIPLAYER & PUBLIC DIRECTORY BEACON ==================== */
+        /* ==================== HYBRID DUAL-TRANSPORT NETWORKING (WSS MQTT + PEERJS) ==================== */
+        const MY_CLIENT_ID = 'tk-' + Math.random().toString(36).slice(2, 10) + Date.now().toString(36);
         const PEER_CONFIG = {
           debug: 1,
           config: {
             iceServers: [
               { urls: 'stun:stun.l.google.com:19302' },
               { urls: 'stun:stun1.l.google.com:19302' },
-              { urls: 'stun:stun.cloudflare.com:3478' },
-              { urls: 'stun:global.stun.twilio.com:3478' },
-              { urls: 'turn:openrelay.metered.ca:80', username: 'openrelayproject', credential: 'openrelayproject' },
-              { urls: 'turn:openrelay.metered.ca:443', username: 'openrelayproject', credential: 'openrelayproject' },
-              { urls: 'turn:openrelay.metered.ca:443?transport=tcp', username: 'openrelayproject', credential: 'openrelayproject' }
+              { urls: 'stun:stun.cloudflare.com:3478' }
             ]
           }
         };
 
+        class MqttWssBus {
+          constructor() {
+            this.brokers = [
+              'wss://broker.emqx.io:8084/mqtt',
+              'wss://broker.hivemq.com:8884/mqtt'
+            ];
+            this.brokerIdx = 0;
+            this.ws = null;
+            this.connected = false;
+            this.subs = new Set();
+            this.handlers = new Map();
+            this.rxBuf = new Uint8Array(0);
+            this.pingTimer = null;
+            this.reconnectTimer = null;
+            this.packetId = 1;
+          }
+          encStr(str) {
+            const bytes = new TextEncoder().encode(str);
+            const out = new Uint8Array(2 + bytes.length);
+            out[0] = (bytes.length >> 8) & 0xff;
+            out[1] = bytes.length & 0xff;
+            out.set(bytes, 2);
+            return out;
+          }
+          encVarLen(len) {
+            const out = [];
+            do {
+              let d = len % 128;
+              len = Math.floor(len / 128);
+              if (len > 0) d |= 0x80;
+              out.push(d);
+            } while (len > 0);
+            return new Uint8Array(out);
+          }
+          concat(...arrs) {
+            const total = arrs.reduce((s, a) => s + a.length, 0);
+            const out = new Uint8Array(total);
+            let off = 0;
+            for (const a of arrs) { out.set(a, off); off += a.length; }
+            return out;
+          }
+          buildPacket(headerByte, body) {
+            return this.concat(new Uint8Array([headerByte]), this.encVarLen(body.length), body);
+          }
+          connect() {
+            if (this.ws && (this.ws.readyState === WebSocket.OPEN || this.ws.readyState === WebSocket.CONNECTING)) return;
+            clearTimeout(this.reconnectTimer);
+            const url = this.brokers[this.brokerIdx % this.brokers.length];
+            let opened = false;
+            try {
+              const ws = new WebSocket(url, 'mqtt');
+              ws.binaryType = 'arraybuffer';
+              this.ws = ws;
+              const failoverTimer = setTimeout(() => {
+                if (!opened && this.ws === ws) {
+                  try { ws.close(); } catch {}
+                }
+              }, 3500);
+
+              ws.onopen = () => {
+                opened = true;
+                clearTimeout(failoverTimer);
+                const vh = new Uint8Array([0x00, 0x04, 0x4d, 0x51, 0x54, 0x54, 0x04, 0x02, 0x00, 0x3c]);
+                ws.send(this.buildPacket(0x10, this.concat(vh, this.encStr(MY_CLIENT_ID))));
+              };
+
+              ws.onmessage = ev => {
+                const chunk = new Uint8Array(ev.data);
+                this.rxBuf = this.concat(this.rxBuf, chunk);
+                this.drainPackets();
+              };
+
+              ws.onclose = () => {
+                clearTimeout(failoverTimer);
+                clearInterval(this.pingTimer);
+                this.connected = false;
+                if (this.ws === ws) {
+                  this.ws = null;
+                  if (!opened) this.brokerIdx++;
+                  this.reconnectTimer = setTimeout(() => this.connect(), 1500);
+                }
+              };
+
+              ws.onerror = () => {
+                try { ws.close(); } catch {}
+              };
+            } catch {
+              this.brokerIdx++;
+              this.reconnectTimer = setTimeout(() => this.connect(), 1500);
+            }
+          }
+          drainPackets() {
+            while (this.rxBuf.length >= 2) {
+              const type = this.rxBuf[0] >> 4;
+              let mult = 1, val = 0, idx = 1, b = 0;
+              do {
+                if (idx >= this.rxBuf.length) return;
+                b = this.rxBuf[idx++];
+                val += (b & 127) * mult;
+                mult *= 128;
+              } while ((b & 128) !== 0);
+              const totalLen = idx + val;
+              if (this.rxBuf.length < totalLen) return;
+              const payload = this.rxBuf.slice(idx, totalLen);
+              this.rxBuf = this.rxBuf.slice(totalLen);
+
+              if (type === 2) {
+                this.connected = true;
+                clearInterval(this.pingTimer);
+                this.pingTimer = setInterval(() => {
+                  if (this.ws && this.ws.readyState === WebSocket.OPEN) {
+                    this.ws.send(new Uint8Array([0xc0, 0x00]));
+                  }
+                }, 25000);
+                this.subs.forEach(t => this.sendSub(t));
+              } else if (type === 3) {
+                const qos = (this.rxBuf[0] || 0) & 0x06;
+                const tLen = (payload[0] << 8) | payload[1];
+                const topic = new TextDecoder().decode(payload.slice(2, 2 + tLen));
+                const bodyStart = 2 + tLen + (qos > 0 ? 2 : 0);
+                const text = new TextDecoder().decode(payload.slice(bodyStart));
+                const fns = this.handlers.get(topic);
+                if (fns) fns.forEach(fn => { try { fn(text); } catch {} });
+              }
+            }
+          }
+          sendSub(topic) {
+            if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.connected) return;
+            const pid = (this.packetId++ % 65000) + 1;
+            const body = this.concat(new Uint8Array([(pid >> 8) & 0xff, pid & 0xff]), this.encStr(topic), new Uint8Array([0x00]));
+            this.ws.send(this.buildPacket(0x82, body));
+          }
+          subscribe(topic, fn) {
+            this.connect();
+            this.subs.add(topic);
+            if (!this.handlers.has(topic)) this.handlers.set(topic, new Set());
+            this.handlers.get(topic).add(fn);
+            this.sendSub(topic);
+          }
+          unsubscribe(topic, fn) {
+            const set = this.handlers.get(topic);
+            if (set) {
+              if (fn) set.delete(fn);
+              if (!fn || set.size === 0) {
+                this.handlers.delete(topic);
+                this.subs.delete(topic);
+              }
+            }
+          }
+          publish(topic, text) {
+            this.connect();
+            if (!this.ws || this.ws.readyState !== WebSocket.OPEN || !this.connected) return false;
+            const tBytes = this.encStr(topic);
+            const pBytes = new TextEncoder().encode(text);
+            this.ws.send(this.buildPacket(0x30, this.concat(tBytes, pBytes)));
+            return true;
+          }
+        }
+
+        const NetBus = new MqttWssBus();
+        NetBus.connect();
+
         const BEACON_SLOTS = 6;
+        const PUBLIC_LOBBIES_TOPIC = 'tanks2026/public-lobbies';
         const lobbyChannel = typeof BroadcastChannel !== 'undefined' ? new BroadcastChannel('tanks2026_lobbies') : null;
 
         const net = {
           status: 'offline',
           active: false,
           isHost: false,
+          hasSyncedLobby: false,
           roomCode: '',
+          roomTopic: '',
           myPlayerIdx: 0,
           peer: null,
           beaconPeer: null,
           beaconSlot: 0,
           conns: [],
           hostConn: null,
-          connectTimer: null
+          remoteGuests: new Map(),
+          seenMsgIds: [],
+          seq: 0,
+          connectTimer: null,
+          announceTimer: null,
+          roomHandler: null
         };
 
         function genRoomCode() {
@@ -1547,18 +1723,58 @@
           return code;
         }
 
-        function netSend(msg) {
+        function wrapNetEnvelope(msg) {
+          net.seq += 1;
+          return {
+            ...msg,
+            _senderId: MY_CLIENT_ID,
+            _msgId: `${MY_CLIENT_ID}-${net.seq}`
+          };
+        }
+
+        function isDuplicateEnvelope(env) {
+          if (!env || env._senderId === MY_CLIENT_ID) return true;
+          if (!env._msgId) return false;
+          if (net.seenMsgIds.includes(env._msgId)) return true;
+          net.seenMsgIds.push(env._msgId);
+          if (net.seenMsgIds.length > 250) net.seenMsgIds.shift();
+          return false;
+        }
+
+        function netSend(msg, targetClientId = null) {
           if (!net.active) return;
-          if (net.isHost) {
-            net.conns.forEach(c => { if (c.open) c.send(msg); });
-          } else if (net.hostConn && net.hostConn.open) {
-            net.hostConn.send(msg);
+          const env = wrapNetEnvelope(targetClientId ? { ...msg, _targetId: targetClientId } : msg);
+          const raw = JSON.stringify(env);
+          if (net.roomTopic) {
+            NetBus.publish(net.roomTopic, raw);
           }
+          if (net.isHost) {
+            net.conns.forEach(c => { if (c.open) c.send(env); });
+          } else if (net.hostConn && net.hostConn.open) {
+            net.hostConn.send(env);
+          }
+        }
+
+        function subscribeToRoomTopic(code) {
+          if (net.roomTopic && net.roomHandler) {
+            NetBus.unsubscribe(net.roomTopic, net.roomHandler);
+          }
+          net.roomCode = code;
+          net.roomTopic = `tanks2026/room/${code}`;
+          net.roomHandler = raw => {
+            try {
+              const env = JSON.parse(raw);
+              if (isDuplicateEnvelope(env)) return;
+              if (env._targetId && env._targetId !== MY_CLIENT_ID) return;
+              handleNetMessage(env, null);
+            } catch {}
+          };
+          NetBus.subscribe(net.roomTopic, net.roomHandler);
         }
 
         function getRemoteGuestCount() {
           if (!net.active) return 0;
-          if (net.isHost) return net.conns.filter(c => c.open).length;
+          if (net.isHost) return net.remoteGuests.size;
           return net.status === 'connected' ? 1 : 0;
         }
 
@@ -1601,8 +1817,94 @@
         function broadcastLobbySync() {
           if (!net.active || !net.isHost) return;
           netSend({ type: 'LOBBY_SYNC', roster, settings: getLobbySettings() });
-          if (lobbyChannel && document.getElementById('lobby-public-chk')?.checked) {
-            lobbyChannel.postMessage({ type: 'LOBBY_ANNOUNCE', info: getLobbySummary() });
+          publishPublicLobbyAnnounce();
+        }
+
+        function publishPublicLobbyAnnounce() {
+          if (!net.active || !net.isHost) return;
+          if (!document.getElementById('lobby-public-chk')?.checked) return;
+          const info = getLobbySummary();
+          if (info.inGame) return;
+          NetBus.publish(PUBLIC_LOBBIES_TOPIC, JSON.stringify({
+            type: 'LOBBY_ANNOUNCE',
+            _senderId: MY_CLIENT_ID,
+            info
+          }));
+          if (lobbyChannel) {
+            lobbyChannel.postMessage({ type: 'LOBBY_ANNOUNCE', info });
+          }
+        }
+
+        function publishPublicLobbyClose() {
+          if (!net.isHost || !net.roomCode) return;
+          NetBus.publish(PUBLIC_LOBBIES_TOPIC, JSON.stringify({
+            type: 'LOBBY_CLOSE',
+            _senderId: MY_CLIENT_ID,
+            code: net.roomCode
+          }));
+          if (lobbyChannel) {
+            lobbyChannel.postMessage({ type: 'LOBBY_CLOSE', code: net.roomCode });
+          }
+        }
+
+        function startPublicLobbyBeacon() {
+          stopPublicLobbyBeacon(false);
+          if (!net.active || !net.isHost) return;
+          if (!document.getElementById('lobby-public-chk')?.checked) {
+            setText('lobby-beacon-status', 'Unlisted (Code only)');
+            return;
+          }
+          setText('lobby-beacon-status', 'Live in Public Lobbies');
+          publishPublicLobbyAnnounce();
+          net.announceTimer = setInterval(publishPublicLobbyAnnounce, 3000);
+          claimDirectoryBeacon(1);
+        }
+
+        function stopPublicLobbyBeacon(sendClose = true) {
+          clearInterval(net.announceTimer);
+          net.announceTimer = null;
+          if (sendClose) publishPublicLobbyClose();
+          releaseDirectoryBeacon();
+        }
+
+        function claimDirectoryBeacon(slot = 1) {
+          if (!net.active || !net.isHost || !window.Peer) return;
+          if (!document.getElementById('lobby-public-chk')?.checked) {
+            releaseDirectoryBeacon();
+            return;
+          }
+          if (slot > BEACON_SLOTS) return;
+          releaseDirectoryBeacon();
+          const bp = new Peer(`tanks2026-pub-${slot}`, PEER_CONFIG);
+          net.beaconPeer = bp;
+          net.beaconSlot = slot;
+
+          bp.on('open', () => {
+            setText('lobby-beacon-status', `Live in Public Lobbies (#${slot})`);
+          });
+
+          bp.on('connection', conn => {
+            conn.on('open', () => {
+              conn.send({ type: 'LOBBY_INFO', info: getLobbySummary() });
+              setTimeout(() => { try { conn.close(); } catch {} }, 400);
+            });
+          });
+
+          bp.on('error', err => {
+            if (err && err.type === 'unavailable-id') {
+              claimDirectoryBeacon(slot + 1);
+            }
+          });
+        }
+
+        function releaseDirectoryBeacon() {
+          if (net.beaconPeer) {
+            try { net.beaconPeer.destroy(); } catch {}
+            net.beaconPeer = null;
+            net.beaconSlot = 0;
+          }
+          if (!net.announceTimer) {
+            setText('lobby-beacon-status', 'Unlisted (Code only)');
           }
         }
 
@@ -1686,63 +1988,407 @@
         }
 
         function hostOnlineRoom() {
-          if (!window.Peer) {
-            showToast('Online multiplayer script is still loading — retry in 1s.');
-            return;
-          }
           clearTimeout(net.connectTimer);
           const code = genRoomCode();
-          net.status = 'opening';
+          net.status = 'hosting';
           net.active = true;
           net.isHost = true;
-          net.roomCode = code;
+          net.hasSyncedLobby = true;
           net.myPlayerIdx = 0;
           net.conns = [];
+          net.remoteGuests.clear();
+          net.seenMsgIds = [];
 
           const nameVal = document.getElementById('cmd-name-input')?.value || primaryProfile.name;
           primaryProfile = getOrCreateProfile(nameVal, 0);
           roster = [{ name: primaryProfile.name, type: 'human', profile: primaryProfile }];
 
+          subscribeToRoomTopic(code);
+          showScreen('lobby-screen');
+          renderLobbyRoster();
+          updateLobbyUI();
+          startPublicLobbyBeacon();
+          showToast(`Lobby ${code} created! Ready for players.`);
+
+          if (window.Peer) {
+            if (net.peer) { try { net.peer.destroy(); } catch {} }
+            net.peer = new Peer(`tanks2026-room-${code}`, PEER_CONFIG);
+
+            net.peer.on('connection', conn => {
+              conn.on('open', () => {
+                if (!net.conns.includes(conn)) net.conns.push(conn);
+              });
+              conn.on('data', env => {
+                if (isDuplicateEnvelope(env)) return;
+                if (env._senderId) conn._guestClientId = env._senderId;
+                handleNetMessage(env, conn);
+              });
+              conn.on('close', () => {
+                net.conns = net.conns.filter(c => c !== conn);
+                if (conn._guestClientId) removeRemoteGuest(conn._guestClientId);
+              });
+            });
+
+            net.peer.on('error', err => {
+              console.warn('PeerJS P2P optional warning (WSS relay active):', err);
+            });
+          }
+        }
+
+        function removeRemoteGuest(guestClientId) {
+          const info = net.remoteGuests.get(guestClientId);
+          if (!info) return;
+          const idx = info.idx;
+          net.remoteGuests.delete(guestClientId);
+          if (roster[idx]) {
+            const leftName = roster[idx].name;
+            roster.splice(idx, 1);
+            net.remoteGuests.forEach(g => { if (g.idx > idx) g.idx -= 1; });
+            renderLobbyRoster();
+            updateLobbyUI();
+            broadcastLobbySync();
+            showToast(`${leftName} left the lobby.`);
+          }
+        }
+
+        function joinOnlineRoom(rawCode) {
+          const code = (rawCode || '').trim().toUpperCase();
+          if (code.length !== 5) {
+            showToast('Enter a valid 5-letter room code.');
+            return;
+          }
+          clearTimeout(net.connectTimer);
+          net.status = 'connecting';
+          net.active = true;
+          net.isHost = false;
+          net.hasSyncedLobby = false;
+          net.hostConn = null;
+          net.seenMsgIds = [];
+
+          const nameVal = document.getElementById('cmd-name-input')?.value || primaryProfile.name;
+          primaryProfile = getOrCreateProfile(nameVal, 1);
+          roster = [{ name: primaryProfile.name, type: 'human', profile: primaryProfile }];
+
+          subscribeToRoomTopic(code);
           showScreen('lobby-screen');
           renderLobbyRoster();
           updateLobbyUI();
 
-          if (net.peer) { try { net.peer.destroy(); } catch {} }
-          net.peer = new Peer(`tanks2026-room-${code}`, PEER_CONFIG);
+          const sendHello = () => {
+            if (!net.active || net.isHost || net.hasSyncedLobby) return;
+            netSend({ type: 'HELLO', name: primaryProfile.name, profile: primaryProfile });
+          };
 
-          net.peer.on('open', () => {
-            net.status = 'hosting';
+          sendHello();
+          const helloRetry = setInterval(() => {
+            if (!net.active || net.isHost || net.hasSyncedLobby || net.status !== 'connecting') {
+              clearInterval(helloRetry);
+              return;
+            }
+            sendHello();
+          }, 1200);
+
+          net.connectTimer = setTimeout(() => {
+            clearInterval(helloRetry);
+            if (net.status === 'connecting') {
+              net.status = 'error';
+              updateLobbyUI();
+              showToast(`Timed out connecting to room ${code}. Check code & Host status.`);
+            }
+          }, 12000);
+
+          if (window.Peer) {
+            if (net.peer) { try { net.peer.destroy(); } catch {} }
+            net.peer = new Peer(undefined, PEER_CONFIG);
+
+            net.peer.on('open', () => {
+              if (!net.active || net.isHost) return;
+              const conn = net.peer.connect(`tanks2026-room-${code}`, { reliable: true });
+              net.hostConn = conn;
+              conn.on('open', () => {
+                sendHello();
+              });
+              conn.on('data', env => {
+                if (isDuplicateEnvelope(env)) return;
+                handleNetMessage(env, conn);
+              });
+            });
+
+            net.peer.on('error', err => {
+              console.warn('PeerJS guest optional warning (WSS relay active):', err);
+            });
+          }
+        }
+
+        function leaveOnlineRoom(returnToTitle = true) {
+          clearTimeout(net.connectTimer);
+          if (net.active) {
+            if (net.isHost) {
+              netSend({ type: 'HOST_LEFT' });
+              stopPublicLobbyBeacon(true);
+            } else {
+              netSend({ type: 'GUEST_LEFT' });
+            }
+          }
+          if (net.roomTopic && net.roomHandler) {
+            NetBus.unsubscribe(net.roomTopic, net.roomHandler);
+            net.roomTopic = '';
+            net.roomHandler = null;
+          }
+          if (net.peer) {
+            try { net.peer.destroy(); } catch {}
+            net.peer = null;
+          }
+          net.status = 'offline';
+          net.active = false;
+          net.isHost = false;
+          net.hasSyncedLobby = false;
+          net.roomCode = '';
+          net.myPlayerIdx = 0;
+          net.conns = [];
+          net.hostConn = null;
+          net.remoteGuests.clear();
+          if (returnToTitle) {
+            initDefaultRoster();
+            showScreen('title-screen');
+            renderTitleBackground();
+            refreshTitleProfileCard();
+          }
+        }
+
+        function handleNetMessage(msg, conn) {
+          if (!msg || !msg.type) return;
+
+          if (net.isHost && msg.type === 'HELLO') {
+            const senderId = msg._senderId || `p2p-${Math.random()}`;
+            if (conn && !net.conns.includes(conn)) net.conns.push(conn);
+
+            const existing = net.remoteGuests.get(senderId);
+            if (existing) {
+              netSend({ type: 'WELCOME', idx: existing.idx, roster, settings: getLobbySettings() }, senderId);
+              return;
+            }
+
+            let gName = (msg.name || '').trim() || 'Player 2';
+            const used = roster.map(r => r.name.trim().toLowerCase());
+            if (used.includes(gName.toLowerCase())) {
+              let n = 2;
+              while (used.includes(`player ${n}`)) n++;
+              gName = `Player ${n}`;
+            }
+
+            const cpuSlot = roster.findIndex(r => r.type !== 'human');
+            const idx = cpuSlot !== -1 ? cpuSlot : roster.length;
+            if (idx >= 5) return;
+
+            const gProf = msg.profile ? { ...msg.profile, name: gName } : getOrCreateProfile(gName, idx);
+            if (!msg.profile?.color || msg.profile.color === roster[0]?.profile?.color) {
+              gProf.color = DEFAULT_COLORS[idx % DEFAULT_COLORS.length];
+            }
+
+            roster[idx] = { name: gName, type: 'human', isRemote: true, profile: gProf };
+            net.remoteGuests.set(senderId, { idx, name: gName });
+
+            renderLobbyRoster();
             updateLobbyUI();
-            claimDirectoryBeacon(1);
-            showToast(`Lobby ${code} created! Share the link or wait for players.`);
+            showToast(`${gName} joined Lobby ${net.roomCode}!`);
+
+            netSend({ type: 'WELCOME', idx, roster, settings: getLobbySettings() }, senderId);
+            broadcastLobbySync();
+          } else if (net.isHost && msg.type === 'GUEST_LEFT') {
+            if (msg._senderId) removeRemoteGuest(msg._senderId);
+          } else if (!net.isHost && msg.type === 'HOST_LEFT') {
+            clearTimeout(net.connectTimer);
+            showToast('Host closed the lobby.');
+            leaveOnlineRoom(true);
+          } else if (msg.type === 'WELCOME') {
+            clearTimeout(net.connectTimer);
+            net.status = 'connected';
+            net.hasSyncedLobby = true;
+            net.myPlayerIdx = msg.idx;
+            roster = msg.roster;
+            applyLobbySettings(msg.settings);
+            renderLobbyRoster();
+            updateLobbyUI();
+            showToast(`Joined Lobby ${net.roomCode}!`);
+          } else if (msg.type === 'LOBBY_SYNC') {
+            if (!net.isHost) {
+              net.hasSyncedLobby = true;
+              roster = msg.roster;
+              applyLobbySettings(msg.settings);
+              renderLobbyRoster();
+              updateLobbyUI();
+            }
+          } else if (msg.type === 'guest_update') {
+            if (roster[msg.idx]) {
+              roster[msg.idx].name = msg.name;
+              roster[msg.idx].profile = msg.profile;
+              renderLobbyRoster();
+              if (net.isHost) broadcastLobbySync();
+            }
+          } else if (msg.type === 'START_MATCH') {
+            roster = msg.roster;
+            startMatchFlow(msg.terrainChoice, msg.rounds, msg.weather, msg.turnLimit, msg.seed, false);
+          } else if (msg.type === 'SHOP_DONE') {
+            const p = game?.players[msg.idx];
+            if (p) {
+              Object.assign(p, msg.snapshot);
+              p.shopDone = true;
+              if (net.isHost) netSend(msg);
+              advanceShopTurn();
+            }
+          } else if (msg.type === 'BATTLE_CMD') {
+            applyRemoteBattleCmd(msg);
+            if (net.isHost) netSend(msg);
+          } else if (msg.type === 'ROUND_NEXT') {
+            advanceAfterRoundModal(false);
+          }
+        }
+
+        /* ==================== LIVE PUBLIC LOBBIES BROWSER SCANNER ==================== */
+        let scannerPeer = null;
+        let publicSubActive = false;
+        const discoveredLobbies = new Map();
+
+        function handlePublicTopicMessage(raw) {
+          try {
+            const d = JSON.parse(raw);
+            if (!d || d._senderId === MY_CLIENT_ID) return;
+            if (d.type === 'LOBBY_QUERY' && net.active && net.isHost) {
+              publishPublicLobbyAnnounce();
+            } else if (d.type === 'LOBBY_ANNOUNCE' && d.info?.code) {
+              discoveredLobbies.set(d.info.code, { ...d.info, ts: Date.now() });
+              renderBrowserLobbiesList();
+              setText('browser-scan-status', `Found ${discoveredLobbies.size} active room(s)`);
+            } else if (d.type === 'LOBBY_CLOSE' && d.code) {
+              discoveredLobbies.delete(d.code);
+              renderBrowserLobbiesList();
+              setText('browser-scan-status', `Found ${discoveredLobbies.size} active room(s)`);
+            }
+          } catch {}
+        }
+
+        if (!publicSubActive) {
+          publicSubActive = true;
+          NetBus.subscribe(PUBLIC_LOBBIES_TOPIC, handlePublicTopicMessage);
+        }
+
+        if (lobbyChannel) {
+          lobbyChannel.addEventListener('message', ev => {
+            const d = ev.data;
+            if (!d) return;
+            if (d.type === 'LOBBY_PING' && net.active && net.isHost && document.getElementById('lobby-public-chk')?.checked) {
+              lobbyChannel.postMessage({ type: 'LOBBY_ANNOUNCE', info: getLobbySummary() });
+            } else if (d.type === 'LOBBY_ANNOUNCE' && d.info?.code) {
+              discoveredLobbies.set(d.info.code, { ...d.info, ts: Date.now() });
+              renderBrowserLobbiesList();
+            } else if (d.type === 'LOBBY_CLOSE' && d.code) {
+              discoveredLobbies.delete(d.code);
+              renderBrowserLobbiesList();
+            }
+          });
+        }
+
+        function renderBrowserLobbiesList() {
+          const list = document.getElementById('browser-lobbies-list');
+          if (!list) return;
+          const now = Date.now();
+          const items = Array.from(discoveredLobbies.values()).filter(l => !l.inGame && now - (l.ts || now) < 15000);
+          list.innerHTML = '';
+
+          if (items.length === 0) {
+            list.innerHTML = `
+              <div class="bg-white/65 border border-[#2c3520]/30 rounded-xl p-6 text-center space-y-1">
+                <div class="font-black text-sm text-[#18200f]">No public lobbies found right now</div>
+                <div class="text-xs font-bold text-[#2f3d1f]">Click <b>Refresh</b> to scan again, enter a 5-letter code above, or host your own room!</div>
+              </div>
+            `;
+            return;
+          }
+
+          items.forEach(lobby => {
+            const card = document.createElement('div');
+            card.className = 'bg-white/90 border-2 border-[#2c3520]/60 rounded-xl px-3.5 py-2.5 flex flex-wrap items-center justify-between gap-2';
+            card.innerHTML = `
+              <div class="space-y-0.5">
+                <div class="flex items-center gap-2">
+                  <span class="font-black text-sm text-[#111809]">${lobby.host}'s Lobby</span>
+                  <span class="bg-[#18200f] text-[#d9f99d] px-2 py-0.5 rounded font-mono font-black text-xs tracking-wider">${lobby.code}</span>
+                </div>
+                <div class="text-[11px] font-extrabold text-[#2e3d1d]">
+                  🗺️ ${lobby.terrain} · 🔄 ${lobby.rounds} Rounds · 👥 ${lobby.players}/${lobby.max} Players
+                </div>
+              </div>
+              <button type="button" class="px-4 py-1.5 rounded-lg bg-[#2d4a18] hover:bg-[#3d6321] text-white font-black text-xs cursor-pointer shadow">
+                JOIN LOBBY
+              </button>
+            `;
+            card.querySelector('button').addEventListener('click', () => {
+              sfx.click();
+              joinOnlineRoom(lobby.code);
+            });
+            list.appendChild(card);
+          });
+        }
+
+        function scanPublicLobbies() {
+          discoveredLobbies.clear();
+          renderBrowserLobbiesList();
+          setText('browser-scan-status', '⏳ Scanning live rooms...');
+
+          NetBus.publish(PUBLIC_LOBBIES_TOPIC, JSON.stringify({ type: 'LOBBY_QUERY', _senderId: MY_CLIENT_ID }));
+          setTimeout(() => {
+            NetBus.publish(PUBLIC_LOBBIES_TOPIC, JSON.stringify({ type: 'LOBBY_QUERY', _senderId: MY_CLIENT_ID }));
+          }, 700);
+
+          if (lobbyChannel) lobbyChannel.postMessage({ type: 'LOBBY_PING' });
+          if (!window.Peer) {
+            setTimeout(() => setText('browser-scan-status', `Found ${discoveredLobbies.size} active room(s)`), 1200);
+            return;
+          }
+
+          if (scannerPeer) {
+            try { scannerPeer.destroy(); } catch {}
+            scannerPeer = null;
+          }
+
+          const sp = new Peer(undefined, PEER_CONFIG);
+          scannerPeer = sp;
+          let completed = 0;
+
+          const markDone = () => {
+            completed++;
+            if (completed >= BEACON_SLOTS) {
+              setText('browser-scan-status', `Found ${discoveredLobbies.size} active room(s)`);
+            }
+          };
+
+          sp.on('open', () => {
+            for (let slot = 1; slot <= BEACON_SLOTS; slot++) {
+              const conn = sp.connect(`tanks2026-pub-${slot}`, { reliable: true });
+              const t = setTimeout(() => {
+                try { conn.close(); } catch {}
+                markDone();
+              }, 2200);
+
+              conn.on('data', data => {
+                clearTimeout(t);
+                if (data && data.type === 'LOBBY_INFO' && data.info?.code) {
+                  discoveredLobbies.set(data.info.code, { ...data.info, ts: Date.now() });
+                  renderBrowserLobbiesList();
+                }
+                try { conn.close(); } catch {}
+                markDone();
+              });
+              conn.on('error', () => {
+                clearTimeout(t);
+                markDone();
+              });
+            }
           });
 
-          net.peer.on('connection', conn => {
-            conn.on('open', () => {
-              if (!net.conns.includes(conn)) net.conns.push(conn);
-              updateLobbyUI();
-            });
-            conn.on('data', data => handleNetMessage(data, conn));
-            conn.on('close', () => {
-              const idx = conn._slotIdx;
-              net.conns = net.conns.filter(c => c !== conn);
-              if (typeof idx === 'number' && roster[idx]) {
-                const leftName = roster[idx].name;
-                roster.splice(idx, 1);
-                net.conns.forEach(c => { if (typeof c._slotIdx === 'number' && c._slotIdx > idx) c._slotIdx--; });
-                renderLobbyRoster();
-                broadcastLobbySync();
-                showToast(`${leftName} left the lobby.`);
-              }
-              updateLobbyUI();
-            });
-          });
-
-          net.peer.on('error', err => {
-            console.error(err);
-            net.status = 'error';
-            updateLobbyUI();
-            showToast('Could not open online lobby. Check internet & retry.');
+          sp.on('error', () => {
+            setText('browser-scan-status', `Found ${discoveredLobbies.size} active room(s)`);
           });
         }
 
@@ -2817,7 +3463,7 @@
               showScreen('lobby-screen');
               renderLobbyRoster();
               updateLobbyUI();
-              if (net.isHost) claimDirectoryBeacon(1);
+              if (net.isHost) startPublicLobbyBeacon();
             } else {
               showScreen('local-screen');
               renderLocalRoster();
@@ -3303,8 +3949,8 @@
           showToast(`Invite link copied: ${url}`);
         });
         on('lobby-public-chk', 'change', e => {
-          if (e.target.checked) claimDirectoryBeacon(1);
-          else releaseDirectoryBeacon();
+          if (e.target.checked) startPublicLobbyBeacon();
+          else stopPublicLobbyBeacon(true);
         });
 
         document.querySelectorAll('input[name="lobby-terrain"]').forEach(r => {
@@ -3390,7 +4036,7 @@
         // Lobby START MATCH Button + Solo Guard
         const launchLobbyMatch = () => {
           sfx.click();
-          releaseDirectoryBeacon();
+          stopPublicLobbyBeacon(true);
           const tChoice = document.querySelector('input[name="lobby-terrain"]:checked')?.value || 'random';
           const rounds = Number(document.getElementById('lobby-rounds')?.value || 3);
           const weather = document.getElementById('lobby-weather')?.value || 'auto';
@@ -3512,7 +4158,7 @@
             showScreen('lobby-screen');
             renderLobbyRoster();
             updateLobbyUI();
-            if (net.isHost) claimDirectoryBeacon(1);
+            if (net.isHost) startPublicLobbyBeacon();
           } else {
             showScreen('title-screen');
             renderTitleBackground();
