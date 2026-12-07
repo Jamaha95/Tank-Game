@@ -720,7 +720,7 @@
       <div id="canvas-wrap" class="relative flex-1 w-full h-full overflow-hidden">
         <canvas id="battle-canvas" class="block w-full h-full"></canvas>
 
-        <div id="battle-leaderboard" class="absolute top-2.5 right-3 z-10 pointer-events-none flex flex-col gap-0.5 text-right font-['Impact','Arial_Black',sans-serif] text-base sm:text-lg tracking-wide drop-shadow-[0_2px_2px_rgba(0,0,0,0.75)]"></div>
+        <div id="battle-leaderboard" style="-webkit-text-stroke: 0.5px rgba(0,0,0,0.55);" class="absolute top-2.5 right-3 z-10 pointer-events-none flex flex-col gap-0.5 text-right font-['Impact','Arial_Black',sans-serif] text-base sm:text-lg tracking-wide drop-shadow-[0_2px_3px_rgba(0,0,0,0.9)]"></div>
 
         <div id="battle-round-pill" class="absolute top-2.5 left-3 z-10 pointer-events-none bg-black/45 text-white px-2.5 py-0.5 rounded-full text-[11px] font-extrabold">
           Round 1/3 • ☀️ Sun
@@ -2187,6 +2187,18 @@
           } else if (msg.type === 'START_MATCH') {
             roster = msg.roster;
             startMatchFlow(msg.terrainChoice, msg.rounds, msg.weather, msg.turnLimit, msg.seed, false);
+          } else if (msg.type === 'ROUND_START') {
+            if (!net.isHost) {
+              applyAuthoritativeRoundState(msg);
+            }
+          } else if (msg.type === 'REQ_ROUND_START') {
+            if (net.isHost && game && game.phase === 'battle') {
+              broadcastAuthoritativeRoundStart(msg._senderId || null);
+            }
+          } else if (msg.type === 'TURN_RESULT') {
+            if (!net.isHost) {
+              applyAuthoritativeTurnResult(msg);
+            }
           } else if (msg.type === 'SHOP_DONE') {
             const p = game?.players[msg.idx];
             if (p) {
@@ -2682,7 +2694,11 @@
         function advanceShopTurn() {
           if (net.active) {
             if (game.players.every(p => p.shopDone)) {
-              beginBattleRound();
+              if (net.isHost) {
+                beginBattleRound();
+              } else {
+                waitForHostRoundStart();
+              }
             } else {
               renderClassicShop();
               showToast('Waiting for other online players to finish shopping...');
@@ -2700,6 +2716,162 @@
         }
 
         /* ==================== BATTLE ROUND & TOP HUD CONTROLS ==================== */
+        let roundSyncRetryTimer = null;
+        let turnSyncFallbackTimer = null;
+
+        function serializePlayersSnapshot() {
+          return game.players.map(p => ({
+            idx: p.idx,
+            name: p.name,
+            type: p.type,
+            color: p.color,
+            chassis: p.chassis,
+            scale: p.scale,
+            pwrMult: p.pwrMult,
+            blastMult: p.blastMult,
+            climb: p.climb,
+            sightBonus: p.sightBonus,
+            cash: p.cash,
+            score: p.score,
+            maxHp: p.maxHp,
+            hp: p.hp,
+            maxFuel: p.maxFuel,
+            fuel: p.fuel,
+            armorLevel: p.armorLevel,
+            shieldHp: p.shieldHp,
+            shieldColor: p.shieldColor,
+            x: p.x,
+            y: p.y,
+            angle: p.angle,
+            power: p.power,
+            selectedWeapon: p.selectedWeapon,
+            ammo: { ...p.ammo },
+            items: { ...p.items }
+          }));
+        }
+
+        function applyPlayersSnapshot(list) {
+          if (!game || !Array.isArray(list)) return;
+          list.forEach(snap => {
+            const target = game.players[snap.idx];
+            if (target) {
+              Object.assign(target, snap, {
+                ammo: { ...snap.ammo },
+                items: { ...snap.items }
+              });
+            }
+          });
+        }
+
+        function broadcastAuthoritativeRoundStart(targetClientId = null) {
+          if (!game || !net.active || !net.isHost) return;
+          netSend({
+            type: 'ROUND_START',
+            round: game.round,
+            totalRounds: game.totalRounds,
+            biome: game.biome,
+            weather: game.weather,
+            wind: game.wind,
+            sunX: game.sunX,
+            clouds: game.clouds,
+            trees: game.trees,
+            terrain: Array.from(game.terrain, v => Math.round(v)),
+            players: serializePlayersSnapshot(),
+            turnIdx: game.turnIdx,
+            turnLimit: game.turnLimit
+          }, targetClientId);
+        }
+
+        function waitForHostRoundStart() {
+          if (!game) return;
+          clearInterval(roundSyncRetryTimer);
+          game.phase = 'syncing_round';
+          const startBtn = document.getElementById('btn-shop-start');
+          if (startBtn) startBtn.textContent = 'SYNCING BATTLEFIELD...';
+          netSend({ type: 'REQ_ROUND_START' });
+          roundSyncRetryTimer = setInterval(() => {
+            if (!game || game.phase !== 'syncing_round' || !net.active || net.isHost) {
+              clearInterval(roundSyncRetryTimer);
+              return;
+            }
+            netSend({ type: 'REQ_ROUND_START' });
+          }, 1200);
+        }
+
+        function applyAuthoritativeRoundState(msg) {
+          if (!game) return;
+          clearInterval(roundSyncRetryTimer);
+          clearTimeout(turnSyncFallbackTimer);
+          game.round = msg.round ?? game.round;
+          game.totalRounds = msg.totalRounds ?? game.totalRounds;
+          game.biome = msg.biome || 'forest';
+          game.weather = msg.weather || 'sun';
+          game.wind = Number(msg.wind ?? 0);
+          game.sunX = Number(msg.sunX ?? 280);
+          game.clouds = Array.isArray(msg.clouds) ? msg.clouds : [];
+          game.trees = Array.isArray(msg.trees) ? msg.trees : [];
+          if (Array.isArray(msg.terrain) && msg.terrain.length === STAGE_W) {
+            for (let x = 0; x < STAGE_W; x++) {
+              game.terrain[x] = msg.terrain[x];
+            }
+          }
+          game.weatherParticles = Array.from({ length: 130 }, () => ({
+            x: Math.random() * STAGE_W,
+            y: Math.random() * STAGE_H,
+            speed: 240 + Math.random() * 180,
+            size: 1.5 + Math.random() * 2.2
+          }));
+          game.splashRings = [];
+          applyPlayersSnapshot(msg.players);
+
+          game.phase = 'battle';
+          game.turnIdx = Number(msg.turnIdx ?? 0);
+          game.turnLimit = Number(msg.turnLimit ?? game.turnLimit);
+          game.turnTimeLeft = game.turnLimit;
+          game.teleportMode = false;
+          game.projectiles = [];
+          game.particles = [];
+          game.explosions = [];
+
+          showScreen('battle-screen');
+          resizeBattleCanvas();
+          syncClassicHUD();
+        }
+
+        function broadcastAuthoritativeTurnResult(roundOver = false, winnerIdx = -1) {
+          if (!game || !net.active || !net.isHost) return;
+          netSend({
+            type: 'TURN_RESULT',
+            roundOver,
+            winnerIdx,
+            terrain: Array.from(game.terrain, v => Math.round(v)),
+            players: serializePlayersSnapshot(),
+            turnIdx: game.turnIdx,
+            wind: game.wind
+          });
+        }
+
+        function applyAuthoritativeTurnResult(msg) {
+          if (!game) return;
+          clearTimeout(turnSyncFallbackTimer);
+          game.projectiles = [];
+          if (Array.isArray(msg.terrain) && msg.terrain.length === STAGE_W) {
+            for (let x = 0; x < STAGE_W; x++) {
+              game.terrain[x] = msg.terrain[x];
+            }
+          }
+          applyPlayersSnapshot(msg.players);
+          game.wind = Number(msg.wind ?? game.wind);
+          game.turnIdx = Number(msg.turnIdx ?? game.turnIdx);
+          game.turnTimeLeft = game.turnLimit;
+          syncClassicHUD();
+
+          if (msg.roundOver) {
+            const winner = msg.winnerIdx >= 0 ? game.players[msg.winnerIdx] : null;
+            finishBattleRound(winner, false);
+          }
+        }
+
         function beginBattleRound() {
           buildRoundBattlefield();
           game.phase = 'battle';
@@ -2709,6 +2881,10 @@
           game.projectiles = [];
           game.particles = [];
           game.explosions = [];
+
+          if (net.active && net.isHost) {
+            broadcastAuthoritativeRoundStart();
+          }
 
           showScreen('battle-screen');
           resizeBattleCanvas();
@@ -2876,7 +3052,17 @@
           }
 
           if (broadcast && net.active) {
-            netSend({ type: 'BATTLE_CMD', kind: 'fire', idx: p.idx, angle: p.angle, power: p.power, weaponId: weap.id });
+            netSend({
+              type: 'BATTLE_CMD',
+              kind: 'fire',
+              idx: p.idx,
+              x: p.x,
+              y: p.y,
+              angle: p.angle,
+              power: p.power,
+              weaponId: weap.id,
+              wind: game.wind
+            });
           }
 
           sfx.fire();
@@ -3008,6 +3194,21 @@
         }
 
         function settleTanksAndAdvanceTurn() {
+          if (net.active && !net.isHost) {
+            game.players.forEach(p => {
+              if (p.hp <= 0) return;
+              p.y = game.terrain[Math.floor(p.x)];
+            });
+            syncClassicHUD();
+            clearTimeout(turnSyncFallbackTimer);
+            turnSyncFallbackTimer = setTimeout(() => {
+              if (game && game.phase === 'battle' && net.active && !net.isHost) {
+                netSend({ type: 'REQ_ROUND_START' });
+              }
+            }, 2500);
+            return;
+          }
+
           game.players.forEach(p => {
             if (p.hp <= 0) return;
             const groundY = game.terrain[Math.floor(p.x)];
@@ -3026,7 +3227,8 @@
 
           const alive = game.players.filter(p => p.hp > 0);
           if (alive.length <= 1) {
-            finishBattleRound(alive[0] || null);
+            const winner = alive[0] || null;
+            finishBattleRound(winner, true);
             return;
           }
 
@@ -3040,6 +3242,9 @@
 
           game.wind = Math.max(-85, Math.min(85, game.wind + Math.round((game.rng() - 0.5) * 34)));
           game.turnTimeLeft = game.turnLimit;
+          if (net.active && net.isHost) {
+            broadcastAuthoritativeTurnResult(false, -1);
+          }
           syncClassicHUD();
           maybeTriggerCpuTurn();
         }
@@ -3085,14 +3290,19 @@
             p.power = Math.max(12, Math.min(100, Math.round(bestPwr + (Math.random() - 0.5) * spread)));
             syncClassicHUD();
             fireCurrentWeapon(true);
-          }, 750);
+          }, 850);
         }
 
-        function finishBattleRound(winner) {
+        function finishBattleRound(winner, broadcastResult = true) {
           game.phase = 'round_end';
-          if (winner) {
-            winner.score += 2500;
-            winner.cash += 3000;
+          if (!net.active || net.isHost) {
+            if (winner) {
+              winner.score += 2500;
+              winner.cash += 3000;
+            }
+            if (broadcastResult && net.active && net.isHost) {
+              broadcastAuthoritativeTurnResult(true, winner ? winner.idx : -1);
+            }
           }
           game.players.forEach(p => {
             if (p.type === 'human') {
@@ -3225,61 +3435,68 @@
           }
 
           if (game.projectiles.length > 0) {
-            const nextProjs = [];
-            game.projectiles.forEach(proj => {
-              proj.trail.push({ x: proj.x, y: proj.y });
-              if (proj.trail.length > 26) proj.trail.shift();
+            const FIXED_DT = 1 / 60;
+            game.simAccum = (game.simAccum || 0) + dt;
+            while (game.simAccum >= FIXED_DT && game.projectiles.length > 0) {
+              game.simAccum -= FIXED_DT;
+              const nextProjs = [];
+              game.projectiles.forEach(proj => {
+                proj.trail.push({ x: proj.x, y: proj.y });
+                if (proj.trail.length > 26) proj.trail.shift();
 
-              const prevVy = proj.vy;
-              proj.vx += game.wind * 0.45 * dt;
-              proj.vy += GRAVITY * dt;
-              proj.x += proj.vx * dt;
-              proj.y += proj.vy * dt;
+                const prevVy = proj.vy;
+                proj.vx += game.wind * 0.45 * FIXED_DT;
+                proj.vy += GRAVITY * FIXED_DT;
+                proj.x += proj.vx * FIXED_DT;
+                proj.y += proj.vy * FIXED_DT;
 
-              if ((proj.weap.type === 'shower' || proj.weap.type === 'napalm') && !proj.splitDone && prevVy < 0 && proj.vy >= 0) {
-                proj.splitDone = true;
-                const count = proj.weap.type === 'napalm' ? 7 : 6;
-                for (let k = 0; k < count; k++) {
-                  const spread = (k - (count - 1) / 2) * 34;
-                  nextProjs.push({
-                    ownerIdx: proj.ownerIdx,
-                    weap: proj.weap,
-                    x: proj.x,
-                    y: proj.y,
-                    vx: proj.vx + spread,
-                    vy: proj.vy + 20,
-                    bounces: 0,
-                    splitDone: true,
-                    trail: []
-                  });
+                if ((proj.weap.type === 'shower' || proj.weap.type === 'napalm') && !proj.splitDone && prevVy < 0 && proj.vy >= 0) {
+                  proj.splitDone = true;
+                  const count = proj.weap.type === 'napalm' ? 7 : 6;
+                  for (let k = 0; k < count; k++) {
+                    const spread = (k - (count - 1) / 2) * 34;
+                    nextProjs.push({
+                      ownerIdx: proj.ownerIdx,
+                      weap: proj.weap,
+                      x: proj.x,
+                      y: proj.y,
+                      vx: proj.vx + spread,
+                      vy: proj.vy + 20,
+                      bounces: 0,
+                      splitDone: true,
+                      trail: []
+                    });
+                  }
+                  return;
                 }
-                return;
-              }
 
-              if (proj.x < -30 || proj.x > STAGE_W + 30 || proj.y > STAGE_H + 40) return;
+                if (proj.x < -30 || proj.x > STAGE_W + 30 || proj.y > STAGE_H + 40) return;
 
-              const hitTank = game.players.find(t => t.hp > 0 && Math.hypot(t.x - proj.x, (t.y - 10 * t.scale) - proj.y) < 16 * t.scale);
-              const groundY = proj.x >= 0 && proj.x < STAGE_W ? game.terrain[Math.floor(proj.x)] : STAGE_H;
+                const hitTank = game.players.find(t => t.hp > 0 && Math.hypot(t.x - proj.x, (t.y - 10 * t.scale) - proj.y) < 16 * t.scale);
+                const groundY = proj.x >= 0 && proj.x < STAGE_W ? game.terrain[Math.floor(proj.x)] : STAGE_H;
 
-              if (hitTank || proj.y >= groundY) {
-                if (!hitTank && proj.bounces > 0) {
-                  proj.bounces -= 1;
-                  proj.y = groundY - 3;
-                  proj.vy = -Math.abs(proj.vy) * 0.66;
-                  proj.vx *= 0.82;
-                  sfx.click();
-                  nextProjs.push(proj);
+                if (hitTank || proj.y >= groundY) {
+                  if (!hitTank && proj.bounces > 0) {
+                    proj.bounces -= 1;
+                    proj.y = groundY - 3;
+                    proj.vy = -Math.abs(proj.vy) * 0.66;
+                    proj.vx *= 0.82;
+                    sfx.click();
+                    nextProjs.push(proj);
+                  } else {
+                    detonateProjectile(proj);
+                  }
                 } else {
-                  detonateProjectile(proj);
+                  nextProjs.push(proj);
                 }
-              } else {
-                nextProjs.push(proj);
-              }
-            });
+              });
 
-            game.projectiles = nextProjs;
-            if (game.projectiles.length === 0) {
-              settleTanksAndAdvanceTurn();
+              game.projectiles = nextProjs;
+              if (game.projectiles.length === 0) {
+                game.simAccum = 0;
+                settleTanksAndAdvanceTurn();
+                break;
+              }
             }
           }
 
@@ -3535,6 +3752,9 @@
           } else if (msg.kind === 'teleport') {
             warpTankTo(msg.x, false);
           } else if (msg.kind === 'fire') {
+            if (typeof msg.x === 'number') p.x = msg.x;
+            if (typeof msg.y === 'number') p.y = msg.y;
+            if (typeof msg.wind === 'number') game.wind = msg.wind;
             p.angle = msg.angle;
             p.power = msg.power;
             p.selectedWeapon = msg.weaponId;
