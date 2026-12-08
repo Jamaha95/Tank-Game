@@ -1,4 +1,4 @@
-// js/renderer.js — Stage 5 Weapon & Explosion Effects: distinct weapon trails, nuke mushroom clouds, lightning/laser bursts & debris
+// js/renderer.js — Stage 4 Tank Animations & Visuals: 9 distinct chassis, suspension/treads, damage/fire, wrecks & bloom
 import { STAGE_W, STAGE_H } from './catalogs.js';
 
 export const sfx = {
@@ -145,8 +145,8 @@ function renderBloomPass(targetCtx, state, t) {
     const r = Math.max(8, ex.maxR * Math.sin(p * Math.PI) * 1.35);
     const g = bctx.createRadialGradient(ex.x, ex.y, 2, ex.x, ex.y, r);
     g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.4, ex.isDirt ? '#a3e635' : ex.isLaser ? '#22d3ee' : '#fde047');
-    g.addColorStop(1, ex.isLaser ? 'rgba(6, 182, 212, 0)' : 'rgba(249, 115, 22, 0)');
+    g.addColorStop(0.4, ex.isDirt ? '#a3e635' : '#fde047');
+    g.addColorStop(1, 'rgba(249, 115, 22, 0)');
     bctx.fillStyle = g;
     bctx.beginPath();
     bctx.arc(ex.x, ex.y, r, 0, Math.PI * 2);
@@ -169,7 +169,7 @@ function renderBloomPass(targetCtx, state, t) {
     g.addColorStop(1, 'rgba(56, 189, 248, 0)');
     bctx.fillStyle = g;
     bctx.beginPath();
-    ctx.arc(pt.x, pt.y, 38, 0, Math.PI * 2);
+    bctx.arc(pt.x, pt.y, 38, 0, Math.PI * 2);
     bctx.fill();
   });
 
@@ -213,6 +213,7 @@ function makeArmorGradient(ctx, color, skinId, topY, botY) {
   return g;
 }
 
+/* ==================== STAGE 4 TANK RENDERER (ANIMATIONS, UPGRADES & DAMAGE) ==================== */
 export function drawTankPreview(
   ctx,
   x,
@@ -241,11 +242,13 @@ export function drawTankPreview(
   const now = performance.now();
   const t = now * 0.001;
 
+  // Ground contact shadow
   ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
   ctx.beginPath();
   ctx.ellipse(0, 4.5, 27, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  // Visible Engine / Mobility Upgrade Booster Pack on Rear Hull
   if (hasEngineUpgrade || chassisId === 'viper' || chassisId === 'valkyrie') {
     ctx.fillStyle = '#334155';
     ctx.strokeStyle = '#090d16';
@@ -259,9 +262,11 @@ export function drawTankPreview(
     ctx.fillRect(-26 - (isActiveTurn ? 2 : 0), -10.5, isActiveTurn ? 3.5 : 1.8, 4);
   }
 
+  // Subtle idle turret breathing/sway on active tank
   const idleSway = isActiveTurn && recoil === 0 ? Math.sin(t * 3.2) * 0.8 : 0;
   const effectiveAngle = angleDeg + idleSway;
 
+  // 1. BARREL SYSTEM
   ctx.save();
   const pivotY = (chassisId === 'goliath' || chassisId === 'mammoth' || chassisId === 'inferno') ? -16.5 : -14;
   ctx.translate(0, pivotY);
@@ -325,6 +330,7 @@ export function drawTankPreview(
   }
   ctx.restore();
 
+  // 2. TURRET & HULL SILHOUETTE
   ctx.strokeStyle = '#090d16';
   ctx.lineWidth = 1.7;
 
@@ -464,6 +470,7 @@ export function drawTankPreview(
     ctx.fill();
   }
 
+  // Visible Extra Armor Plates when Upgraded in Shop
   if (armorLevel > 0) {
     ctx.fillStyle = '#94a3b8';
     ctx.strokeStyle = '#0f172a';
@@ -479,6 +486,7 @@ export function drawTankPreview(
     }
   }
 
+  // Visible Battle Damage Cracks & Hull Fire below 65% HP (clears on repair!)
   if (hpRatio < 0.65) {
     const dmgIntensity = Math.min(1, (0.65 - hpRatio) / 0.55);
     ctx.save();
@@ -495,6 +503,7 @@ export function drawTankPreview(
     }
     ctx.stroke();
 
+    // Hull fire flickering at critical HP (< 22%)
     if (hpRatio < 0.22) {
       ctx.globalCompositeOperation = 'lighter';
       const flick = 0.7 + 0.3 * Math.sin(t * 19);
@@ -532,6 +541,7 @@ export function drawTankPreview(
     ctx.fillRect(-16, -6.4, 32, 2.2);
   }
 
+  // 3. TREADS OR ANTI-GRAVITY THRUSTERS
   if (chassisId === 'valkyrie') {
     const hoverPulse = 0.7 + 0.3 * Math.sin(now * 0.01);
     const glow = ctx.createLinearGradient(0, -4, 0, 8);
@@ -571,6 +581,7 @@ export function drawTankPreview(
       ctx.beginPath();
       ctx.arc(wx, 0.2, 2.4, 0, Math.PI * 2);
       ctx.fill();
+      // Rotating hub spoke indicator
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -589,6 +600,7 @@ export function drawTankPreview(
   ctx.restore();
 }
 
+/* ==================== DESTROYED TANK WRECK RENDERER ==================== */
 function drawTankWreck(ctx, p, t) {
   if (!ctx || !p) return;
   const sc = p.scale || 1;
@@ -597,6 +609,7 @@ function drawTankWreck(ctx, p, t) {
   ctx.rotate(p.slopeRad || 0);
   ctx.scale(sc, sc);
 
+  // Charred hull shell
   ctx.fillStyle = '#1e293b';
   ctx.strokeStyle = '#090d16';
   ctx.lineWidth = 1.6;
@@ -605,11 +618,13 @@ function drawTankWreck(ctx, p, t) {
   ctx.fill();
   ctx.stroke();
 
+  // Broken track assembly
   ctx.fillStyle = '#090d16';
   ctx.beginPath();
   ctx.roundRect(-20, -3.5, 40, 6.5, 3);
   ctx.fill();
 
+  // Tilted / blown turret beside hull
   ctx.save();
   ctx.translate(-8, -11);
   ctx.rotate(-0.35);
@@ -620,6 +635,7 @@ function drawTankWreck(ctx, p, t) {
   ctx.stroke();
   ctx.restore();
 
+  // Smoldering ember on wreck
   const glow = 0.4 + 0.35 * Math.sin(t * 8 + p.idx);
   ctx.fillStyle = `rgba(249, 115, 22, ${glow})`;
   ctx.beginPath();
@@ -1650,28 +1666,16 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
-  // Stage 5 Distinct Weapon Trails & Projectiles
+  // Projectiles with Fiery Rocket Plumes & Additive Glow
   (state.projectiles || []).forEach(proj => {
-    const wType = proj.weap?.type || 'shell';
     if (Array.isArray(proj.trail) && proj.trail.length > 1) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 1; i < proj.trail.length; i++) {
         const ratio = i / proj.trail.length;
-        ctx.globalAlpha = ratio * 0.9;
-        if (wType === 'laser') {
-          ctx.strokeStyle = i > proj.trail.length - 4 ? '#ffffff' : '#22d3ee';
-          ctx.lineWidth = 2 + ratio * 4;
-        } else if (wType === 'nuke') {
-          ctx.strokeStyle = i > proj.trail.length - 8 ? '#fef08a' : '#f97316';
-          ctx.lineWidth = 3 + ratio * 7;
-        } else if (wType === 'volcano' || wType === 'napalm') {
-          ctx.strokeStyle = i % 2 === 0 ? '#fb923c' : '#fde047';
-          ctx.lineWidth = 2 + ratio * 5;
-        } else {
-          ctx.strokeStyle = i > proj.trail.length - 6 ? '#fef08a' : (proj.weap?.color || '#f97316');
-          ctx.lineWidth = 1.5 + ratio * 4.5;
-        }
+        ctx.strokeStyle = i > proj.trail.length - 7 ? '#fef08a' : (proj.weap?.color || '#f97316');
+        ctx.globalAlpha = ratio * 0.85;
+        ctx.lineWidth = 1.5 + ratio * 4.5;
         ctx.beginPath();
         ctx.moveTo(proj.trail[i - 1].x, proj.trail[i - 1].y);
         ctx.lineTo(proj.trail[i].x, proj.trail[i].y);
@@ -1682,18 +1686,18 @@ export function renderBattlefieldScene(canvas, state) {
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const pg = ctx.createRadialGradient(proj.x, proj.y, 1, proj.x, proj.y, wType === 'nuke' ? 20 : 14);
+    const pg = ctx.createRadialGradient(proj.x, proj.y, 1, proj.x, proj.y, 14);
     pg.addColorStop(0, '#ffffff');
-    pg.addColorStop(0.45, wType === 'laser' ? '#22d3ee' : (proj.weap?.color || '#f97316'));
+    pg.addColorStop(0.45, proj.weap?.color || '#f97316');
     pg.addColorStop(1, 'rgba(249, 115, 22, 0)');
     ctx.fillStyle = pg;
     ctx.beginPath();
-    ctx.arc(proj.x, proj.y, wType === 'nuke' ? 20 : 14, 0, Math.PI * 2);
+    ctx.arc(proj.x, proj.y, 14, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   });
 
-  // Shockwaves
+  // Shockwaves & Multi-Stage Fireball Blasts
   (state.shockwaves || []).forEach(sw => {
     const alpha = Math.max(0, sw.life / (sw.maxLife || 0.42));
     ctx.save();
@@ -1707,7 +1711,6 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Stage 5 Multi-Stage Explosions (Including Nuke Mushroom Cloud & Laser Flash)
   (state.explosions || []).forEach(ex => {
     const p = Math.min(1, ex.t / (ex.dur || 0.4));
     const r = Math.max(4, ex.maxR * Math.sin(p * Math.PI));
@@ -1716,23 +1719,13 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.globalAlpha = Math.max(0, 1 - p * 0.85);
     const eg = ctx.createRadialGradient(ex.x, ex.y, 2, ex.x, ex.y, r * 1.45);
     eg.addColorStop(0, '#ffffff');
-    eg.addColorStop(0.32, ex.isDirt ? '#a3e635' : ex.isLaser ? '#67e8f9' : '#fef08a');
-    eg.addColorStop(0.68, ex.isDirt ? '#4d7c0f' : ex.isLaser ? '#06b6d4' : '#f97316');
+    eg.addColorStop(0.32, ex.isDirt ? '#a3e635' : '#fef08a');
+    eg.addColorStop(0.68, ex.isDirt ? '#4d7c0f' : '#f97316');
     eg.addColorStop(1, 'rgba(234, 88, 12, 0)');
     ctx.fillStyle = eg;
     ctx.beginPath();
     ctx.arc(ex.x, ex.y, r * 1.45, 0, Math.PI * 2);
     ctx.fill();
-
-    if (ex.isNuke && p > 0.15) {
-      const rise = p * 85;
-      const capR = Math.max(10, ex.maxR * 0.65 * Math.sin(p * Math.PI));
-      ctx.fillStyle = 'rgba(251, 146, 60, 0.55)';
-      ctx.beginPath();
-      ctx.arc(ex.x, ex.y - rise, capR, 0, Math.PI * 2);
-      ctx.fill();
-      ctx.fillRect(ex.x - capR * 0.28, ex.y - rise, capR * 0.56, rise);
-    }
     ctx.restore();
   });
 
