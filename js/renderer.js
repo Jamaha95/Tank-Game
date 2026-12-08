@@ -1,4 +1,4 @@
-// js/renderer.js — Store-grade 2.5D tank silhouettes, damage/repair states, visible upgrades, lightning & magma cracks
+// js/renderer.js — Stage 2 Graphics Overhaul: 4-layer parallax, atmospheric depth, stratified terrain & offscreen bloom
 import { STAGE_W, STAGE_H } from './catalogs.js';
 
 export const sfx = {
@@ -79,6 +79,7 @@ export const sfx = {
   }
 };
 
+/* ==================== PROCEDURAL MICRO-GRAIN & OFFSCREEN BLOOM ==================== */
 let grainPattern = null;
 function getGrainPattern(ctx) {
   if (grainPattern) return grainPattern;
@@ -93,12 +94,93 @@ function getGrainPattern(ctx) {
       img.data[i] = v;
       img.data[i + 1] = v;
       img.data[i + 2] = v;
-      img.data[i + 3] = 15;
+      img.data[i + 3] = 16;
     }
     octx.putImageData(img, 0, 0);
     grainPattern = ctx.createPattern(off, 'repeat');
   } catch {}
   return grainPattern;
+}
+
+let bloomCanvas = null;
+function getBloomCanvas() {
+  if (bloomCanvas) return bloomCanvas;
+  try {
+    bloomCanvas = document.createElement('canvas');
+    bloomCanvas.width = 360;
+    bloomCanvas.height = 202;
+  } catch {}
+  return bloomCanvas;
+}
+
+function renderBloomPass(targetCtx, state, t) {
+  const bc = getBloomCanvas();
+  if (!bc || !targetCtx || state.quality === 'low') return;
+  const bctx = bc.getContext('2d');
+  if (!bctx) return;
+
+  const bw = bc.width;
+  const bh = bc.height;
+  const sx = bw / STAGE_W;
+  const sy = bh / STAGE_H;
+
+  bctx.save();
+  bctx.clearRect(0, 0, bw, bh);
+  bctx.scale(sx, sy);
+  bctx.globalCompositeOperation = 'lighter';
+
+  (state.projectiles || []).forEach(proj => {
+    const g = bctx.createRadialGradient(proj.x, proj.y, 1, proj.x, proj.y, 26);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.45, proj.weap?.color || '#f97316');
+    g.addColorStop(1, 'rgba(249, 115, 22, 0)');
+    bctx.fillStyle = g;
+    bctx.beginPath();
+    bctx.arc(proj.x, proj.y, 26, 0, Math.PI * 2);
+    bctx.fill();
+  });
+
+  (state.explosions || []).forEach(ex => {
+    const p = Math.min(1, ex.t / (ex.dur || 0.4));
+    const r = Math.max(8, ex.maxR * Math.sin(p * Math.PI) * 1.35);
+    const g = bctx.createRadialGradient(ex.x, ex.y, 2, ex.x, ex.y, r);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.4, ex.isDirt ? '#a3e635' : '#fde047');
+    g.addColorStop(1, 'rgba(249, 115, 22, 0)');
+    bctx.fillStyle = g;
+    bctx.beginPath();
+    bctx.arc(ex.x, ex.y, r, 0, Math.PI * 2);
+    bctx.fill();
+  });
+
+  if (typeof state.hazardY === 'number' && state.hazardY < STAGE_H) {
+    const lg = bctx.createLinearGradient(0, state.hazardY - 18, 0, state.hazardY + 26);
+    lg.addColorStop(0, 'rgba(254, 240, 138, 0)');
+    lg.addColorStop(0.5, 'rgba(251, 146, 60, 0.75)');
+    lg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    bctx.fillStyle = lg;
+    bctx.fillRect(0, state.hazardY - 18, STAGE_W, 44);
+  }
+
+  (state.portals || []).forEach(pt => {
+    const g = bctx.createRadialGradient(pt.x, pt.y, 2, pt.x, pt.y, 38);
+    g.addColorStop(0, '#ffffff');
+    g.addColorStop(0.5, pt.color || '#38bdf8');
+    g.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    bctx.fillStyle = g;
+    bctx.beginPath();
+    bctx.arc(pt.x, pt.y, 38, 0, Math.PI * 2);
+    bctx.fill();
+  });
+
+  bctx.restore();
+
+  targetCtx.save();
+  targetCtx.globalCompositeOperation = 'lighter';
+  targetCtx.globalAlpha = 0.52 + Math.sin(t * 4) * 0.04;
+  targetCtx.filter = 'blur(6px)';
+  targetCtx.drawImage(bc, 0, 0, STAGE_W, STAGE_H);
+  targetCtx.restore();
 }
 
 function shadeHex(hex, amt) {
@@ -157,13 +239,11 @@ export function drawTankPreview(
   const hasEngineUpgrade = Boolean(env.hasEngineUpgrade);
   const now = performance.now();
 
-  // Ground contact shadow
   ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
   ctx.beginPath();
   ctx.ellipse(0, 4.5, 27, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Visible Engine / Mobility Upgrade Booster Pack on Rear Hull
   if (hasEngineUpgrade || chassisId === 'viper' || chassisId === 'valkyrie') {
     ctx.fillStyle = '#334155';
     ctx.strokeStyle = '#090d16';
@@ -176,7 +256,6 @@ export function drawTankPreview(
     ctx.fillRect(-25.5, -10.5, 1.8, 4);
   }
 
-  // 1. BARREL SYSTEM
   ctx.save();
   const pivotY = (chassisId === 'goliath' || chassisId === 'mammoth' || chassisId === 'inferno') ? -16.5 : -14;
   ctx.translate(0, pivotY);
@@ -240,7 +319,6 @@ export function drawTankPreview(
   }
   ctx.restore();
 
-  // 2. TURRET & HULL SILHOUETTE
   ctx.strokeStyle = '#090d16';
   ctx.lineWidth = 1.7;
 
@@ -380,7 +458,6 @@ export function drawTankPreview(
     ctx.fill();
   }
 
-  // Visible Extra Armor Plates when Upgraded in Shop
   if (armorLevel > 0) {
     ctx.fillStyle = '#94a3b8';
     ctx.strokeStyle = '#0f172a';
@@ -396,7 +473,6 @@ export function drawTankPreview(
     }
   }
 
-  // Visible Battle Damage Cracks & Scorch Marks below 65% HP (clears when repaired!)
   if (hpRatio < 0.65) {
     const dmgIntensity = Math.min(1, (0.65 - hpRatio) / 0.55);
     ctx.save();
@@ -438,7 +514,6 @@ export function drawTankPreview(
     ctx.fillRect(-16, -6.4, 32, 2.2);
   }
 
-  // 3. TREADS OR ANTI-GRAVITY THRUSTERS
   if (chassisId === 'valkyrie') {
     const hoverPulse = 0.7 + 0.3 * Math.sin(now * 0.01);
     const glow = ctx.createLinearGradient(0, -4, 0, 8);
@@ -866,7 +941,7 @@ export function renderBattlefieldScene(canvas, state) {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, STAGE_W, STAGE_H);
 
-  // Storm Lightning Bolt & Sky Flash (during Rain weather)
+  // Storm Lightning Bolt & Sky Flash
   if (state.weather === 'rain' && state.quality !== 'low') {
     const boltCycle = t % 5.2;
     if (boltCycle < 0.22) {
@@ -928,7 +1003,20 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
-  // 2. Three-Layer Parallax Mountain Silhouettes
+  // 2. 4-Layer Parallax Horizons + Atmospheric Haze
+  // Far misty horizon
+  ctx.fillStyle = state.biome === 'volcano' ? 'rgba(92, 28, 22, 0.26)' : 'rgba(255, 255, 255, 0.10)';
+  ctx.beginPath();
+  ctx.moveTo(0, STAGE_H);
+  for (let x = 0; x <= STAGE_W; x += 48) {
+    const ry = 365 + Math.sin(x * 0.0028 + 1.4) * 58 + Math.cos(x * 0.007) * 24;
+    ctx.lineTo(x, ry);
+  }
+  ctx.lineTo(STAGE_W, STAGE_H);
+  ctx.closePath();
+  ctx.fill();
+
+  // Mid-far mountain ridge
   ctx.fillStyle = state.biome === 'volcano' ? 'rgba(68, 22, 18, 0.48)' : 'rgba(15, 38, 72, 0.34)';
   ctx.beginPath();
   ctx.moveTo(0, STAGE_H);
@@ -940,6 +1028,7 @@ export function renderBattlefieldScene(canvas, state) {
   ctx.closePath();
   ctx.fill();
 
+  // Mid-near hills
   ctx.fillStyle = state.biome === 'volcano' ? 'rgba(41, 16, 14, 0.58)' : 'rgba(15, 34, 64, 0.48)';
   ctx.beginPath();
   ctx.moveTo(0, STAGE_H);
@@ -950,6 +1039,13 @@ export function renderBattlefieldScene(canvas, state) {
   ctx.lineTo(STAGE_W, STAGE_H);
   ctx.closePath();
   ctx.fill();
+
+  // Atmospheric depth band above foreground
+  const depthMist = ctx.createLinearGradient(0, 390, 0, 560);
+  depthMist.addColorStop(0, 'rgba(226, 232, 240, 0)');
+  depthMist.addColorStop(1, state.biome === 'volcano' ? 'rgba(234, 88, 12, 0.14)' : 'rgba(186, 230, 253, 0.14)');
+  ctx.fillStyle = depthMist;
+  ctx.fillRect(0, 390, STAGE_W, 170);
 
   // Soft Volumetric Shaded Clouds
   (state.clouds || []).forEach(c => {
@@ -1015,7 +1111,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.stroke();
   });
 
-  // 3. Textured 2.5D Destructible Terrain + Foliage + Glowing Crater Fissures
+  // 3. Textured 2.5D Destructible Terrain + Strata + Rock Outcrops + Foliage + Craters
   const terrain = state.terrain;
   if (terrain && terrain.length > 0) {
     (state.trees || []).forEach(tr => {
@@ -1067,26 +1163,31 @@ export function renderBattlefieldScene(canvas, state) {
       ctx.restore();
     }
 
-    ctx.fillStyle = 'rgba(2, 6, 23, 0.24)';
-    ctx.beginPath();
-    ctx.moveTo(0, STAGE_H);
-    for (let x = 0; x < terrain.length; x += 4) {
-      ctx.lineTo(x, terrain[x] + 28);
-    }
-    ctx.lineTo(STAGE_W, STAGE_H);
-    ctx.closePath();
-    ctx.fill();
+    // Multi-layer Geological Strata Bands
+    [24, 58].forEach((offsetY, idx) => {
+      ctx.fillStyle = idx === 0 ? 'rgba(2, 6, 23, 0.22)' : 'rgba(2, 6, 23, 0.32)';
+      ctx.beginPath();
+      ctx.moveTo(0, STAGE_H);
+      for (let x = 0; x < terrain.length; x += 6) {
+        ctx.lineTo(x, terrain[x] + offsetY);
+      }
+      ctx.lineTo(STAGE_W, STAGE_H);
+      ctx.closePath();
+      ctx.fill();
+    });
 
-    ctx.fillStyle = 'rgba(255, 255, 255, 0.08)';
+    // Subsurface Rock Outcrops & Fossils
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
     (state.fossils || []).forEach(fs => {
       const gy = terrain[Math.min(STAGE_W - 1, Math.max(0, fs.x))] || STAGE_H;
-      if (fs.y > gy + 16) {
+      if (fs.y > gy + 14) {
         ctx.beginPath();
-        ctx.arc(fs.x, fs.y, fs.r || 6, 0, Math.PI * 2);
+        ctx.roundRect(fs.x - (fs.r || 6), fs.y - (fs.r || 6) * 0.7, (fs.r || 6) * 2, (fs.r || 6) * 1.4, 3);
         ctx.fill();
       }
     });
 
+    // Settled Snow Blanket
     if (state.weather === 'snow') {
       ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
       ctx.beginPath();
@@ -1102,6 +1203,7 @@ export function renderBattlefieldScene(canvas, state) {
       ctx.fill();
     }
 
+    // Top Surface Rim & Wind-Bending Grass Blades on Forest/Mountain
     ctx.strokeStyle = state.weather === 'snow' || state.biome === 'arctic'
       ? '#ffffff'
       : state.biome === 'desert' || state.biome === 'canyon'
@@ -1117,6 +1219,24 @@ export function renderBattlefieldScene(canvas, state) {
     }
     ctx.stroke();
 
+    if ((state.biome === 'forest' || state.biome === 'mountains') && state.weather !== 'snow' && state.quality !== 'low') {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(190, 242, 100, 0.55)';
+      ctx.lineWidth = 1.3;
+      const bladeSway = Math.sin(t * 3) * Math.max(-4, Math.min(4, wind * 0.09));
+      for (let gx = 24; gx < STAGE_W - 24; gx += 36) {
+        const gy = terrain[gx];
+        ctx.beginPath();
+        ctx.moveTo(gx, gy);
+        ctx.lineTo(gx - 2 + bladeSway, gy - 6);
+        ctx.moveTo(gx + 4, gy);
+        ctx.lineTo(gx + 6 + bladeSway, gy - 5);
+        ctx.stroke();
+      }
+      ctx.restore();
+    }
+
+    // Scorched Ash Crust & Subterranean Glowing Magma Cracks on Blast Craters
     (state.craters || []).forEach(cr => {
       const start = Math.max(0, cr.x - cr.r);
       const end = Math.min(STAGE_W - 1, cr.x + cr.r);
@@ -1554,6 +1674,9 @@ export function renderBattlefieldScene(canvas, state) {
     }
     ctx.restore();
   }
+
+  // Offscreen Bloom Pass for Bright Projectiles, Explosions, Portals & Lava
+  renderBloomPass(ctx, state, t);
 
   ctx.restore();
 }
