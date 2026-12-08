@@ -157,7 +157,7 @@ function renderSavedProfilePills() {
   all.slice(0, 6).forEach(prof => {
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'flex items-center gap-1 px-2 py-0.5 rounded bg-white/85 hover:bg-white border border-[#2c3520]/40 text-[10px] font-black cursor-pointer';
+    btn.className = 'flex items-center gap-1.5 px-2.5 py-0.5 rounded-full bg-slate-900/85 hover:bg-slate-800 border border-slate-600/70 text-[10px] font-black text-slate-100 cursor-pointer';
     const lock = prof.passwordHash ? '🔒' : '';
     btn.innerHTML = `<span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${prof.color}"></span><span>${lock}${prof.name}</span>`;
     btn.addEventListener('click', () => {
@@ -184,13 +184,13 @@ function openTrophyRoadModal() {
       const reached = t >= step.trophies;
       const claimed = (primaryProfile.claimedTrophies || []).includes(step.trophies);
       const row = document.createElement('div');
-      row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border-2 text-xs ${reached ? 'bg-amber-50 border-amber-600' : 'bg-white/80 border-[#2c3520]/25 opacity-80'}`;
+      row.className = `flex items-center justify-between gap-2 rounded-xl p-3 border text-xs ${reached ? 'bg-amber-500/15 border-amber-400/60' : 'bg-slate-900/80 border-slate-700/60 opacity-80'}`;
       row.innerHTML = `
         <div>
-          <div class="font-black text-[#141a0c]">${step.league} <span class="text-amber-800">(${step.trophies} 🏆)</span></div>
-          <div class="text-[11px] font-bold text-[#3f4d2c]">${step.desc} · Reward: +$${step.rewardCash.toLocaleString()}</div>
+          <div class="font-black text-white">${step.league} <span class="text-amber-300">(${step.trophies} 🏆)</span></div>
+          <div class="text-[11px] font-semibold text-slate-300">${step.desc} · Reward: +$${step.rewardCash.toLocaleString()}</div>
         </div>
-        <button type="button" class="px-3 py-1.5 rounded-lg font-black text-[11px] cursor-pointer ${claimed ? 'bg-gray-300 text-gray-600' : reached ? 'bg-emerald-600 text-white' : 'bg-gray-200 text-gray-500'}">
+        <button type="button" class="px-3 py-1.5 rounded-lg font-black text-[11px] cursor-pointer ${claimed ? 'bg-slate-700 text-slate-400' : reached ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-800 text-slate-400'}">
           ${claimed ? 'CLAIMED ✓' : reached ? `CLAIM $${step.rewardCash.toLocaleString()}` : `🔒 ${step.trophies} 🏆`}
         </button>
       `;
@@ -225,19 +225,19 @@ function renderBountiesModal() {
       const pct = Math.min(100, Math.round((item.prog / tpl.target) * 100));
       const done = item.prog >= tpl.target;
       const row = document.createElement('div');
-      row.className = 'bg-white border border-[#2c3520]/30 rounded-lg p-2.5 text-[11px] space-y-1.5';
+      row.className = 'bg-slate-900/90 border border-slate-700/70 rounded-xl p-2.5 text-[11px] space-y-1.5';
       row.innerHTML = `
         <div class="flex items-center justify-between gap-2">
           <div>
-            <div class="font-black text-[#141a0c]">${tpl.title}</div>
-            <div class="text-[10px] font-bold text-[#3f4d2c]">${tpl.desc} (${Math.min(tpl.target, item.prog)}/${tpl.target})</div>
+            <div class="font-black text-white">${tpl.title}</div>
+            <div class="text-[10px] font-semibold text-slate-300">${tpl.desc} (${Math.min(tpl.target, item.prog)}/${tpl.target})</div>
           </div>
-          <button type="button" class="px-2.5 py-1 rounded font-black text-[10.5px] cursor-pointer ${item.claimed ? 'bg-gray-300 text-gray-600' : done ? 'bg-emerald-600 text-white animate-pulse' : 'bg-gray-200 text-gray-500'}">
+          <button type="button" class="px-2.5 py-1 rounded-lg font-black text-[10.5px] cursor-pointer ${item.claimed ? 'bg-slate-700 text-slate-400' : done ? 'bg-emerald-600 text-white animate-pulse' : 'bg-slate-800 text-amber-300'}">
             ${item.claimed ? 'CLAIMED ✓' : done ? `CLAIM $${tpl.reward.toLocaleString()}` : `$${tpl.reward.toLocaleString()}`}
           </button>
         </div>
-        <div class="w-full h-2 bg-gray-200 rounded-full overflow-hidden">
-          <div class="h-full bg-lime-600" style="width:${pct}%"></div>
+        <div class="w-full h-2 bg-slate-950 rounded-full overflow-hidden">
+          <div class="h-full bg-lime-500" style="width:${pct}%"></div>
         </div>
       `;
       row.querySelector('button').addEventListener('click', () => {
@@ -260,13 +260,13 @@ function renderBountiesModal() {
     CAREER_MEDALS.forEach(m => {
       const unlocked = (primaryProfile.unlockedMedals || []).includes(m.id) || m.check(primaryProfile);
       const row = document.createElement('div');
-      row.className = `flex items-center justify-between gap-2 rounded-lg p-2 border text-[11px] ${unlocked ? 'bg-amber-50 border-amber-600' : 'bg-white/70 border-[#2c3520]/25 opacity-75'}`;
+      row.className = `flex items-center justify-between gap-2 rounded-xl p-2.5 border text-[11px] ${unlocked ? 'bg-amber-500/15 border-amber-400/60' : 'bg-slate-900/75 border-slate-700/60 opacity-80'}`;
       row.innerHTML = `
         <div>
-          <div class="font-black text-[#141a0c]">${unlocked ? '🏅' : '🔒'} ${m.name}</div>
-          <div class="text-[10px] font-bold text-[#3f4d2c]">${m.desc} · <span class="text-emerald-800">${m.rewardText}</span></div>
+          <div class="font-black text-white">${unlocked ? '🏅' : '🔒'} ${m.name}</div>
+          <div class="text-[10px] font-semibold text-slate-300">${m.desc} · <span class="text-emerald-400">${m.rewardText}</span></div>
         </div>
-        <span class="px-2 py-0.5 rounded font-black text-[10px] ${unlocked ? 'bg-amber-500 text-white' : 'bg-gray-300 text-gray-600'}">${unlocked ? 'UNLOCKED' : 'LOCKED'}</span>
+        <span class="px-2 py-0.5 rounded font-black text-[10px] ${unlocked ? 'bg-amber-500 text-slate-950' : 'bg-slate-800 text-slate-400'}">${unlocked ? 'UNLOCKED' : 'LOCKED'}</span>
       `;
       mList.appendChild(row);
     });
@@ -288,8 +288,8 @@ function updateAuthTabs() {
   const isReg = authMode === 'register';
   const tl = $('tab-auth-login');
   const tr = $('tab-auth-register');
-  if (tl) tl.className = isReg ? 'py-1.5 rounded text-[#18200f] cursor-pointer' : 'py-1.5 rounded bg-[#2d4a18] text-white cursor-pointer';
-  if (tr) tr.className = isReg ? 'py-1.5 rounded bg-[#2d4a18] text-white cursor-pointer' : 'py-1.5 rounded text-[#18200f] cursor-pointer';
+  if (tl) tl.className = isReg ? 'py-1.5 rounded-lg text-slate-300 cursor-pointer' : 'py-1.5 rounded-lg bg-emerald-600 text-white cursor-pointer';
+  if (tr) tr.className = isReg ? 'py-1.5 rounded-lg bg-emerald-600 text-white cursor-pointer' : 'py-1.5 rounded-lg text-slate-300 cursor-pointer';
   setText('auth-pass-label', isReg ? 'CREATE PASSWORD (MIN 4 CHARS)' : 'PASSWORD');
   setHidden('auth-register-color-wrap', !isReg);
   setText('btn-auth-submit', isReg ? 'CREATE ACCOUNT & LOG IN' : 'LOG IN');
@@ -384,7 +384,7 @@ function renderHangar() {
     SWATCH_COLORS.forEach(c => {
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `w-7 h-7 rounded-full border-2 cursor-pointer ${prof.color === c ? 'border-black scale-110' : 'border-black/30'}`;
+      b.className = `w-7 h-7 rounded-full border-2 cursor-pointer ${prof.color === c ? 'border-white scale-110 shadow' : 'border-slate-900'}`;
       b.style.background = c;
       b.addEventListener('click', () => {
         sfx.click();
@@ -403,7 +403,7 @@ function renderHangar() {
       const active = (prof.skin || 'standard') === sk.id;
       const b = document.createElement('button');
       b.type = 'button';
-      b.className = `px-2 py-1 rounded text-[10px] font-black border cursor-pointer ${active ? 'bg-[#2d4a18] text-white border-black' : unlocked ? 'bg-white text-[#141a0c] border-[#2c3520]/40' : 'bg-gray-200 text-gray-500 border-gray-300'}`;
+      b.className = `px-2.5 py-1 rounded-lg text-[10px] font-black border cursor-pointer ${active ? 'bg-amber-400 text-slate-950 border-amber-200' : unlocked ? 'bg-slate-900 text-slate-100 border-slate-600' : 'bg-slate-950/60 text-slate-500 border-slate-800'}`;
       b.textContent = unlocked ? sk.name : `🔒 ${sk.name}`;
       b.addEventListener('click', () => {
         if (!unlocked) { showToast('Earn the required Career Medal in Bounties & Unlocks!'); return; }
@@ -423,7 +423,7 @@ function renderHangar() {
   if (pCan) {
     const ctx = pCan.getContext('2d');
     ctx.clearRect(0, 0, pCan.width, pCan.height);
-    ctx.fillStyle = '#4d7c0f';
+    ctx.fillStyle = '#365314';
     ctx.fillRect(0, 128, pCan.width, 42);
     ctx.fillStyle = '#84cc16';
     ctx.fillRect(0, 124, pCan.width, 5);
@@ -439,13 +439,13 @@ function renderHangar() {
       const maxed = lvl >= 6;
       const isOverclock = lvl === 5;
       const row = document.createElement('div');
-      row.className = 'flex items-center justify-between gap-2 bg-white/80 border border-[#2c3520]/25 rounded-lg px-2.5 py-1.5 text-[11px]';
+      row.className = 'flex items-center justify-between gap-2 bg-slate-900/90 border border-slate-700/70 rounded-xl px-2.5 py-1.5 text-[11px]';
       row.innerHTML = `
         <div class="min-w-0">
-          <div class="font-black text-[#141a0c]">${u.name} <span class="${lvl === 6 ? 'text-amber-700' : 'text-emerald-800'}">${lvl === 6 ? 'MK-II MAX' : `Lv ${lvl}/5`}</span></div>
-          <div class="text-[10px] font-bold text-[#3f4d2c] truncate">${u.desc}</div>
+          <div class="font-black text-white">${u.name} <span class="${lvl === 6 ? 'text-amber-300' : 'text-emerald-400'}">${lvl === 6 ? 'MK-II MAX' : `Lv ${lvl}/5`}</span></div>
+          <div class="text-[10px] font-semibold text-slate-300 truncate">${u.desc}</div>
         </div>
-        <button type="button" class="px-2.5 py-1 rounded font-black text-[10.5px] shrink-0 cursor-pointer ${maxed ? 'bg-gray-300 text-gray-600' : isOverclock ? 'bg-amber-600 text-white' : (prof.cash >= cost ? 'bg-[#2d4a18] text-white' : 'bg-gray-300 text-gray-500')}">
+        <button type="button" class="px-2.5 py-1 rounded-lg font-black text-[10.5px] shrink-0 cursor-pointer ${maxed ? 'bg-slate-700 text-slate-400' : isOverclock ? 'bg-amber-500 text-slate-950' : (prof.cash >= cost ? 'bg-emerald-600 hover:bg-emerald-500 text-white' : 'bg-slate-800 text-slate-500')}">
           ${maxed ? 'MAX' : isOverclock ? `⚡ OVERCLOCK $${cost.toLocaleString()}` : `$${cost.toLocaleString()}`}
         </button>
       `;
@@ -470,13 +470,13 @@ function renderHangar() {
       const owned = (prof.unlockedChassis || ['m26']).includes(c.id) || (c.medalReq && medalUnlocked);
       const equipped = prof.chassis === c.id;
       const card = document.createElement('div');
-      card.className = `flex items-center justify-between gap-2 rounded-lg p-2 border-2 text-[11px] ${equipped ? 'bg-lime-100 border-[#2d4a18]' : 'bg-white/85 border-[#2c3520]/25'}`;
+      card.className = `flex items-center justify-between gap-2 rounded-xl p-2.5 border text-[11px] ${equipped ? 'bg-emerald-950/70 border-emerald-400/70' : 'bg-slate-900/90 border-slate-700/70'}`;
       card.innerHTML = `
         <div class="min-w-0">
-          <div class="font-black text-[#141a0c]">${c.name} <span class="text-[10px] font-bold text-[#3f4d2c]">(HP ${c.hp} · ⚡ ${c.odName})</span></div>
-          <div class="text-[10px] font-bold text-[#3f4d2c]">${c.desc}</div>
+          <div class="font-black text-white">${c.name} <span class="text-[10px] font-bold text-amber-300">(HP ${c.hp} · ⚡ ${c.odName})</span></div>
+          <div class="text-[10px] font-semibold text-slate-300">${c.desc}</div>
         </div>
-        <button type="button" class="px-3 py-1.5 rounded-lg font-black text-[11px] shrink-0 cursor-pointer ${equipped ? 'bg-emerald-700 text-white' : owned ? 'bg-[#2c3520] text-white' : c.medalReq ? 'bg-gray-300 text-gray-600' : (prof.cash >= c.cost ? 'bg-amber-600 text-white' : 'bg-gray-300 text-gray-500')}">
+        <button type="button" class="px-3 py-1.5 rounded-lg font-black text-[11px] shrink-0 cursor-pointer ${equipped ? 'bg-emerald-600 text-white' : owned ? 'bg-slate-700 hover:bg-slate-600 text-white' : c.medalReq ? 'bg-slate-800 text-slate-400' : (prof.cash >= c.cost ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-500')}">
           ${equipped ? 'EQUIPPED' : owned ? 'EQUIP' : c.medalReq ? '🔒 MEDAL' : `BUY $${c.cost.toLocaleString()}`}
         </button>
       `;
@@ -514,7 +514,7 @@ function saveHangarChange(prof) {
   }
 }
 
-/* ==================== ROSTER RENDERERS ==================== */
+/* ==================== HIGH-CONTRAST DARK-GLASS ROSTER RENDERERS ==================== */
 function makeCpuEntry(num, diff = 'cpu_med') {
   const name = `CPU ${num}`;
   return {
@@ -536,21 +536,21 @@ function renderLocalRoster() {
   roster.forEach((slot, idx) => {
     const ch = CHASSIS_CATALOG.find(c => c.id === (slot.profile?.chassis || 'm26')) || CHASSIS_CATALOG[0];
     const row = document.createElement('div');
-    row.className = 'flex items-center justify-between gap-2 bg-white/90 border border-[#2c3520]/45 rounded-lg px-2.5 py-1.5';
+    row.className = 'flex items-center justify-between gap-2 bg-slate-900/95 border border-slate-700/80 rounded-xl px-3 py-2 text-white';
     row.innerHTML = `
       <div class="flex items-center gap-2 flex-1 min-w-0">
-        <span class="w-4 h-4 rounded-full border border-black/40 shrink-0" style="background:${slot.profile.color}"></span>
-        <input data-lidx="${idx}" type="text" maxlength="14" value="${slot.name}" class="font-black text-xs bg-transparent outline-none flex-1 min-w-[60px]" />
+        <span class="w-4 h-4 rounded-full border border-white/60 shrink-0" style="background:${slot.profile.color}"></span>
+        <input data-lidx="${idx}" type="text" maxlength="14" value="${slot.name}" class="font-black text-xs text-white bg-transparent outline-none flex-1 min-w-[60px]" />
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <button data-lhangar="${idx}" type="button" class="px-2 py-0.5 rounded bg-[#2d4a18] text-white text-[10px] font-black cursor-pointer">🎨 ${ch.id.toUpperCase()}</button>
-        <select data-lrole="${idx}" class="bg-[#243016] text-white text-[10px] font-black rounded px-1.5 py-0.5 cursor-pointer">
+        <button data-lhangar="${idx}" type="button" class="px-2 py-0.5 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[10px] font-black cursor-pointer">🎨 ${ch.id.toUpperCase()}</button>
+        <select data-lrole="${idx}" class="bg-slate-800 border border-slate-600 text-white text-[10px] font-black rounded-lg px-1.5 py-0.5 cursor-pointer">
           <option value="human" ${slot.type === 'human' ? 'selected' : ''}>Human</option>
           <option value="cpu_easy" ${slot.type === 'cpu_easy' ? 'selected' : ''}>CPU Easy</option>
           <option value="cpu_med" ${slot.type === 'cpu_med' ? 'selected' : ''}>CPU Med</option>
           <option value="cpu_hard" ${slot.type === 'cpu_hard' ? 'selected' : ''}>CPU Hard</option>
         </select>
-        ${roster.length > 2 && idx > 0 ? `<button data-lrem="${idx}" type="button" class="px-1.5 py-0.5 rounded bg-red-700 text-white text-[10px] font-black cursor-pointer">✕</button>` : ''}
+        ${roster.length > 2 && idx > 0 ? `<button data-lrem="${idx}" type="button" class="px-1.5 py-0.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[10px] font-black cursor-pointer">✕</button>` : ''}
       </div>
     `;
     list.appendChild(row);
@@ -684,7 +684,7 @@ function renderLobbyRoster() {
   list.innerHTML = '';
 
   if (!net.isHost && !net.hasSyncedLobby) {
-    list.innerHTML = `<div class="bg-white/75 border border-[#2c3520]/30 rounded-lg p-4 text-center text-xs font-black text-[#1d2612]">⏳ Connecting to Host's lobby (${net.roomCode})...</div>`;
+    list.innerHTML = `<div class="bg-slate-900/90 border border-slate-700/70 rounded-xl p-4 text-center text-xs font-black text-amber-200">⏳ Connecting to Host's lobby (${net.roomCode})...</div>`;
     return;
   }
 
@@ -692,28 +692,28 @@ function renderLobbyRoster() {
     const ch = CHASSIS_CATALOG.find(c => c.id === (slot.profile?.chassis || 'm26')) || CHASSIS_CATALOG[0];
     const isMe = idx === net.myPlayerIdx;
     const row = document.createElement('div');
-    row.className = 'flex items-center justify-between gap-2 bg-white/90 border border-[#2c3520]/45 rounded-lg px-2.5 py-1.5';
+    row.className = 'flex items-center justify-between gap-2 bg-slate-900/95 border border-slate-700/80 rounded-xl px-3 py-2 text-white';
     const badge = idx === 0
-      ? '<span class="px-1.5 py-0.5 rounded bg-[#1e3a0f] text-[#d9f99d] text-[9.5px] font-black">HOST</span>'
+      ? '<span class="px-1.5 py-0.5 rounded bg-amber-500/20 border border-amber-400/50 text-amber-300 text-[9.5px] font-black">HOST</span>'
       : slot.type === 'human'
-        ? `<span class="px-1.5 py-0.5 rounded bg-sky-700 text-white text-[9.5px] font-black">${isMe ? 'YOU' : 'PLAYER'}</span>`
-        : '';
+        ? `<span class="px-1.5 py-0.5 rounded bg-sky-500/25 border border-sky-400/50 text-sky-200 text-[9.5px] font-black">${isMe ? 'YOU' : 'PLAYER'}</span>`
+        : '<span class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-slate-300 text-[9.5px] font-black">BOT</span>';
 
     row.innerHTML = `
       <div class="flex items-center gap-2 flex-1 min-w-0">
-        <span class="w-4 h-4 rounded-full border border-black/40 shrink-0" style="background:${slot.profile.color}"></span>
-        <span class="font-black text-xs truncate">${slot.name}</span>
+        <span class="w-4 h-4 rounded-full border border-white/60 shrink-0" style="background:${slot.profile.color}"></span>
+        <span class="font-black text-xs text-white truncate">${slot.name}</span>
         ${badge}
       </div>
       <div class="flex items-center gap-1.5 shrink-0">
-        <span class="px-2 py-0.5 rounded bg-[#2d4a18] text-white text-[10px] font-black">${ch.id.toUpperCase()}</span>
+        <span class="px-2 py-0.5 rounded-lg bg-emerald-600/30 border border-emerald-400/40 text-emerald-200 text-[10px] font-black">${ch.id.toUpperCase()}</span>
         ${net.isHost && slot.type !== 'human' ? `
-          <select data-cpudiff="${idx}" class="bg-[#243016] text-white text-[10px] font-black rounded px-1.5 py-0.5 cursor-pointer">
+          <select data-cpudiff="${idx}" class="bg-slate-800 border border-slate-600 text-white text-[10px] font-black rounded-lg px-1.5 py-0.5 cursor-pointer">
             <option value="cpu_easy" ${slot.type === 'cpu_easy' ? 'selected' : ''}>CPU Easy</option>
             <option value="cpu_med" ${slot.type === 'cpu_med' ? 'selected' : ''}>CPU Med</option>
             <option value="cpu_hard" ${slot.type === 'cpu_hard' ? 'selected' : ''}>CPU Hard</option>
           </select>
-          <button data-cpurem="${idx}" type="button" class="px-1.5 py-0.5 rounded bg-red-700 text-white text-[10px] font-black cursor-pointer">✕</button>
+          <button data-cpurem="${idx}" type="button" class="px-1.5 py-0.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-[10px] font-black cursor-pointer">✕</button>
         ` : ''}
       </div>
     `;
@@ -830,9 +830,9 @@ function renderPublicLobbiesList() {
 
   if (rooms.length === 0) {
     list.innerHTML = `
-      <div class="bg-white/75 border border-[#2c3520]/30 rounded-xl p-6 text-center space-y-1">
-        <div class="font-black text-sm text-[#18200f]">No public lobbies found right now</div>
-        <div class="text-xs font-bold text-[#3f4d2c]">Click Refresh to scan again, enter a 5-letter code above, or create your own lobby!</div>
+      <div class="bg-slate-900/80 border border-slate-700/70 rounded-xl p-6 text-center space-y-1">
+        <div class="font-black text-sm text-white">No public lobbies found right now</div>
+        <div class="text-xs font-semibold text-slate-300">Click Refresh to scan again, enter a 5-letter code above, or create your own lobby!</div>
       </div>
     `;
     return;
@@ -841,18 +841,18 @@ function renderPublicLobbiesList() {
   list.innerHTML = '';
   rooms.forEach(r => {
     const card = document.createElement('div');
-    card.className = 'flex flex-wrap items-center justify-between gap-2 bg-white/90 border-2 border-[#2c3520]/50 rounded-xl px-3.5 py-2.5';
+    card.className = 'flex flex-wrap items-center justify-between gap-2 bg-slate-900/95 border border-slate-700/80 rounded-xl px-3.5 py-2.5 text-white';
     card.innerHTML = `
       <div>
         <div class="flex items-center gap-2">
-          <span class="font-black text-sm text-[#141a0c]">${r.hostName}'s Lobby</span>
-          <span class="px-2 py-0.5 rounded bg-[#19210f] text-[#e5f5c6] font-mono font-black text-[11px]">${r.code}</span>
+          <span class="font-black text-sm text-white">${r.hostName}'s Lobby</span>
+          <span class="px-2 py-0.5 rounded bg-slate-950 border border-amber-400/40 text-amber-300 font-mono font-black text-[11px]">${r.code}</span>
         </div>
-        <div class="text-[11px] font-bold text-[#2b371c] mt-0.5">
-          Map: <span class="uppercase">${r.terrain}</span> · ${r.rounds} Rounds · Players: ${r.players}/${r.maxPlayers}
+        <div class="text-[11px] font-semibold text-slate-300 mt-0.5">
+          Map: <span class="uppercase text-sky-300">${r.terrain}</span> · ${r.rounds} Rounds · Players: ${r.players}/${r.maxPlayers}
         </div>
       </div>
-      <button type="button" class="classic-start-btn px-4 py-1.5 text-base tracking-wide cursor-pointer">JOIN LOBBY</button>
+      <button type="button" class="ui-cta-btn px-4 py-1.5 text-base tracking-wide cursor-pointer">JOIN LOBBY</button>
     `;
     card.querySelector('button').addEventListener('click', () => {
       sfx.click();
@@ -1206,7 +1206,7 @@ function createGameState(terrainChoice, rounds, weatherChoice, turnLimit, seed) 
       scale: ch.scale,
       pwrMult: ch.pwrMult + (upg.breech || 0) * 0.04,
       blastMult: ch.blastMult,
-      climb: ch.climb + (upg.engine || 0) * 0.15,
+      climb: (ch.climb || 1.4) + 0.65 + (upg.engine || 0) * 0.2,
       sightBonus: upg.sight || 0,
       salvageMult: 1 + (upg.salvage || 0) * 0.15,
       cash: prof.cash || 20000,
@@ -1304,7 +1304,7 @@ function startMatchFlow(terrainChoice, rounds, weatherChoice, turnLimit, seed, b
   }, 480);
 }
 
-/* ==================== CLASSIC TWO-COLUMN CAMO SHOP ==================== */
+/* ==================== TWO-COLUMN ARMORY SHOP ==================== */
 function autoBuyForCpu(p) {
   const pool = ['missile', 'volcano', 'shower', 'bunker_buster', 'small_atom', 'small_ball_v2'];
   let tries = 0;
@@ -1345,7 +1345,7 @@ function renderShopReadyStrip() {
   const strip = $('shop-ready-strip');
   if (!strip || !game) return;
   strip.innerHTML = game.players.map(p => `
-    <span class="px-2 py-0.5 rounded bg-black/55 border border-white/15 flex items-center gap-1">
+    <span class="px-2 py-0.5 rounded-full bg-slate-900/90 border border-slate-700 flex items-center gap-1.5 text-white">
       <span class="w-2.5 h-2.5 rounded-full inline-block" style="background:${p.color}"></span>
       <span>${p.name}</span>
       <span class="${p.shopDone ? 'text-lime-400' : 'text-amber-300'}">${p.shopDone ? '✓' : '…'}</span>
@@ -1372,13 +1372,13 @@ function renderShopUI() {
       const row = document.createElement('div');
       row.className = `shop-row ${!canAfford ? 'unaffordable' : ''}`;
       row.innerHTML = `
-        <div class="shop-cell justify-center"><canvas width="20" height="16"></canvas></div>
+        <div class="shop-cell justify-center"><canvas width="22" height="18"></canvas></div>
         <div class="shop-cell">${w.name}</div>
         <div class="shop-cell justify-end">${w.cost}</div>
         <div class="shop-cell justify-center">${w.bundle}</div>
         <div class="shop-cell">${w.id === 'small_missile' ? '99' : (p.ammo[w.id] || 0)}</div>
       `;
-      drawMiniIcon(row.querySelector('canvas'), w.color, w.type);
+      drawMiniIcon(row.querySelector('canvas'), w.color, w.type, w.id);
       row.addEventListener('mouseenter', () => setText('shop-desc-bar', `${w.name}: ${w.desc} (DMG ${w.dmg} · Blast ${w.radius})`));
       row.addEventListener('click', () => {
         if (p.shopDone) return;
@@ -1411,13 +1411,13 @@ function renderShopUI() {
       const row = document.createElement('div');
       row.className = `shop-row ${!canAfford ? 'unaffordable' : ''}`;
       row.innerHTML = `
-        <div class="shop-cell justify-center"><canvas width="20" height="16"></canvas></div>
+        <div class="shop-cell justify-center"><canvas width="22" height="18"></canvas></div>
         <div class="shop-cell">${it.name}</div>
         <div class="shop-cell justify-end">${it.cost}</div>
         <div class="shop-cell justify-center">${it.bundle}</div>
         <div class="shop-cell">${own}</div>
       `;
-      drawMiniIcon(row.querySelector('canvas'), it.color, it.kind === 'shield' ? 'shield' : 'shell');
+      drawMiniIcon(row.querySelector('canvas'), it.color, it.kind === 'shield' ? 'shield' : 'shell', it.id);
       row.addEventListener('mouseenter', () => setText('shop-desc-bar', `${it.name}: ${it.desc}`));
       row.addEventListener('click', () => {
         if (p.shopDone) return;
@@ -1430,7 +1430,7 @@ function renderShopUI() {
         else if (it.stat === 'hp') { p.maxHp += 20; p.hp = p.maxHp; }
         else if (it.stat === 'armor') { p.armorLevel += 1; }
         else if (it.stat === 'engine') { p.maxFuel += 60; p.fuel = p.maxFuel; }
-        else if (it.stat === 'climb') { p.climb += 0.35; }
+        else if (it.stat === 'climb') { p.climb += 0.45; }
         renderShopUI();
       });
       iList.appendChild(row);
@@ -1597,16 +1597,16 @@ function buildRoundBattlefield() {
   const f2 = 0.0095 + game.rng() * 0.004;
   const p1 = game.rng() * Math.PI * 2;
   const p2 = game.rng() * Math.PI * 2;
-  const amp1 = (game.biome === 'mountains' || game.biome === 'volcano') ? 175 : game.biome === 'desert' ? 95 : 135;
-  const amp2 = (game.biome === 'mountains' || game.biome === 'canyon') ? 76 : 42;
+  const amp1 = (game.biome === 'mountains' || game.biome === 'volcano') ? 165 : game.biome === 'desert' ? 90 : 128;
+  const amp2 = (game.biome === 'mountains' || game.biome === 'canyon') ? 68 : 38;
   const baseH = game.biome === 'desert' ? 565 : 535;
 
   for (let x = 0; x < STAGE_W; x++) {
     let y = baseH - Math.sin(x * f1 + p1) * amp1 - Math.cos(x * f2 + p2) * amp2;
     if (game.biome === 'canyon') {
-      y += Math.sin(x * 0.018) > 0.35 ? 62 : -32;
+      y += Math.sin(x * 0.018) > 0.35 ? 54 : -28;
     }
-    game.terrain[x] = Math.max(230, Math.min(STAGE_H - 75, y));
+    game.terrain[x] = Math.max(245, Math.min(STAGE_H - 75, y));
   }
 
   game.fossils = Array.from({ length: 18 }, () => ({
@@ -1616,9 +1616,9 @@ function buildRoundBattlefield() {
   }));
 
   game.trees = [];
-  if (game.biome === 'forest' || game.biome === 'mountains' || game.biome === 'arctic') {
-    for (let x = 60; x < STAGE_W - 60; x += 48) {
-      if (game.rng() < 0.55) {
+  if (game.biome === 'forest' || game.biome === 'mountains' || game.biome === 'arctic' || game.biome === 'desert') {
+    for (let x = 60; x < STAGE_W - 60; x += 52) {
+      if (game.rng() < 0.5) {
         game.trees.push({ x, scale: 0.7 + game.rng() * 0.65 });
       }
     }
@@ -1762,7 +1762,7 @@ function addKillFeed(text) {
   const el = $('battle-kill-feed');
   if (el) {
     el.innerHTML = game.killFeed.map(k => `
-      <div class="px-2.5 py-0.5 rounded bg-black/55 backdrop-blur-xs border border-white/15 truncate">${k.text}</div>
+      <div class="px-2.5 py-0.5 rounded bg-slate-950/75 backdrop-blur-xs border border-white/15 truncate">${k.text}</div>
     `).join('');
   }
 }
@@ -1778,7 +1778,7 @@ function triggerEmote(playerIdx, text, broadcast = true) {
 
 function maybeSpawnSupplyCrate() {
   if (!game || (net.active && !net.isHost)) return;
-  if (game.crates.length >= 2 || game.rng() > 0.42) return;
+  if (game.crates.length >= 2 || game.rng() > 0.45) return;
   const types = [
     { kind: 'cash', label: '+$4,000', color: '#facc15' },
     { kind: 'repair', label: '+2 Repair', color: '#4ade80' },
@@ -1790,18 +1790,22 @@ function maybeSpawnSupplyCrate() {
   addKillFeed(`🪂 Supply Crate incoming at ${cx}m!`);
 }
 
+function grantCrateReward(p, cr) {
+  sfx.click();
+  if (cr.kind === 'cash') p.cash += 4000;
+  else if (cr.kind === 'repair') p.items.repair = (p.items.repair || 0) + 2;
+  else if (cr.kind === 'nuke') p.ammo.small_atom = (p.ammo.small_atom || 0) + 1;
+  addFloatingText(p.x, p.y - 38, `🎁 ${cr.label}!`, cr.color);
+  addKillFeed(`🎁 ${p.name} collected ${cr.label}!`);
+  if (p.type === 'human') recordCareerStat(p.name, p.idx, 'crates', 1);
+  syncClassicHUD();
+}
+
 function checkCratePickups(p) {
   if (!game || !p || p.hp <= 0) return;
   game.crates = game.crates.filter(cr => {
-    if (Math.abs(cr.x - p.x) < 28 && Math.abs(cr.y - p.y) < 34) {
-      sfx.click();
-      if (cr.kind === 'cash') p.cash += 4000;
-      else if (cr.kind === 'repair') p.items.repair = (p.items.repair || 0) + 2;
-      else if (cr.kind === 'nuke') p.ammo.small_atom = (p.ammo.small_atom || 0) + 1;
-      addFloatingText(p.x, p.y - 38, `🎁 ${cr.label}!`, cr.color);
-      addKillFeed(`🎁 ${p.name} collected ${cr.label}!`);
-      if (p.type === 'human') recordCareerStat(p.name, p.idx, 'crates', 1);
-      syncClassicHUD();
+    if (Math.abs(cr.x - p.x) < 42 && Math.abs(cr.y - p.y) < 44) {
+      grantCrateReward(p, cr);
       return false;
     }
     return true;
@@ -1849,7 +1853,7 @@ function syncClassicHUD() {
   const weap = WEAPONS.find(w => w.id === p.selectedWeapon) || WEAPONS[0];
   setText('hud-weap-name', weap.name);
   setText('hud-weap-qty', weap.id === 'small_missile' ? '99' : String(p.ammo[weap.id] || 0));
-  drawMiniIcon($('hud-weap-icon'), weap.color, weap.type);
+  drawMiniIcon($('hud-weap-icon'), weap.color, weap.type, weap.id);
 
   setText('hud-cash-val', `$ ${p.cash}`);
   const wDir = game.wind >= 0 ? '→' : '←';
@@ -1896,7 +1900,7 @@ function syncClassicHUD() {
     } else if (net.active && p.idx !== net.myPlayerIdx && p.type === 'human') {
       banner.textContent = `Waiting for ${p.name}'s turn...`;
       banner.classList.remove('hidden');
-    } else if (p.type !== 'human') {
+    } else if (p.type !== 'human' && p.hp > 0) {
       banner.textContent = `🤖 ${p.name} is aiming...`;
       banner.classList.remove('hidden');
     } else {
@@ -1909,15 +1913,20 @@ function driveActiveTank(dir, broadcast = true) {
   if (!game) return;
   const p = game.players[game.turnIdx];
   if (!p || p.fuel <= 0 || p.hp <= 0) return;
-  const nx = Math.max(40, Math.min(STAGE_W - 40, p.x + dir * 4));
+
+  // Smoother multi-step hill climbing so tanks don't get stuck on ridges
+  const stepPx = 5.5;
+  const nx = Math.max(36, Math.min(STAGE_W - 36, p.x + dir * stepPx));
   const curY = game.terrain[Math.floor(p.x)];
   const nxtY = game.terrain[Math.floor(nx)];
-  const climbSlope = (curY - nxtY) / 4;
-  if (climbSlope > p.climb) return;
+  const climbSlope = (curY - nxtY) / stepPx;
+  const maxClimb = Math.max(2.35, (p.climb || 1.4) * 1.35);
+  if (climbSlope > maxClimb) return;
+
   p.x = nx;
   p.y = nxtY;
-  p.fuel = Math.max(0, p.fuel - 2);
-  p.treadPhase = ((p.treadPhase || 0) + dir * 0.25 + 1) % 1;
+  p.fuel = Math.max(0, p.fuel - 1.5);
+  p.treadPhase = ((p.treadPhase || 0) + dir * 0.28 + 1) % 1;
   p.bounceY = Math.sin(performance.now() * 0.04) * 1.1;
   updateTankSlope(p);
 
@@ -2048,9 +2057,9 @@ function fireCurrentWeapon(broadcast = true) {
   sfx.fire(effectiveWeap.type === 'laser');
   const rad = (p.angle * Math.PI) / 180;
   const speed = (p.power / 100) * V_MAX * p.pwrMult;
-  const bLen = (p.chassis === 'longbow' || p.chassis === 'spectre' ? 28 : 21) * p.scale;
+  const bLen = (p.chassis === 'longbow' || p.chassis === 'spectre' ? 30 : 22) * p.scale;
   const sx = p.x + Math.cos(rad) * bLen;
-  const sy = p.y - 10 * p.scale - Math.sin(rad) * bLen;
+  const sy = p.y - 13 * p.scale - Math.sin(rad) * bLen;
 
   for (let m = 0; m < 6; m++) {
     game.particles.push({
@@ -2195,6 +2204,17 @@ function detonateProjectile(proj) {
     });
   }
 
+  // Shooting a Supply Crate collects it for the shooter!
+  if (owner && owner.hp > 0 && Array.isArray(game.crates)) {
+    game.crates = game.crates.filter(cr => {
+      if (Math.hypot(cr.x - x, (cr.y - 10) - y) <= radius + 24) {
+        grantCrateReward(owner, cr);
+        return false;
+      }
+      return true;
+    });
+  }
+
   const ix = Math.round(x);
   const rInt = Math.ceil(radius);
   if (weap.type !== 'dirt') {
@@ -2296,9 +2316,26 @@ function settleTanksAndAdvanceTurn() {
     p.y = gy;
     p.bounceY = 1.8;
     updateTankSlope(p);
+    checkCratePickups(p);
   });
 
-  const alive = game.players.filter(p => p.hp > 0);
+  // Gradual Sudden Death Lava starting at Turn 16 (10px rise, 12 burn damage)
+  game.turnCounter = (game.turnCounter || 0) + 1;
+  if (game.turnCounter >= 16) {
+    game.hazardY = Math.max(STAGE_H - 220, game.hazardY - 10);
+    if (game.turnCounter === 16) {
+      addKillFeed('🌋 SUDDEN DEATH! Molten lava rising slowly!');
+    }
+    game.players.forEach(pl => {
+      if (pl.hp > 0 && pl.y >= game.hazardY - 4) {
+        pl.hp = Math.max(0, pl.hp - 12);
+        addFloatingText(pl.x, pl.y - 32, '🔥 LAVA -12', '#f97316');
+      }
+    });
+  }
+
+  // Instant Win Check AFTER fall & lava damage so dead tanks NEVER get a turn!
+  const alive = game.players.filter(p => p.hp > 0 && !p.disconnected);
   if (alive.length <= 1) {
     if (net.active && net.isHost) {
       netSend({
@@ -2319,24 +2356,12 @@ function settleTanksAndAdvanceTurn() {
   let next = game.turnIdx;
   for (let i = 0; i < game.players.length; i++) {
     next = (next + 1) % game.players.length;
-    if (game.players[next].hp > 0) break;
+    if (game.players[next].hp > 0 && !game.players[next].disconnected) break;
   }
   game.turnIdx = next;
-  game.turnCounter = (game.turnCounter || 0) + 1;
   game.turnTimeLeft = game.turnLimit;
   game.wind = Math.max(-65, Math.min(65, game.wind + Math.round((game.rng() - 0.5) * 18)));
   maybeSpawnSupplyCrate();
-
-  if (game.turnCounter >= 10) {
-    game.hazardY = Math.max(STAGE_H - 220, game.hazardY - 26);
-    addKillFeed('🌊 SUDDEN DEATH! Rising tide/lava!');
-    game.players.forEach(pl => {
-      if (pl.hp > 0 && pl.y >= game.hazardY - 6) {
-        pl.hp = Math.max(0, pl.hp - 25);
-        addFloatingText(pl.x, pl.y - 32, '🔥 HAZARD -25', '#f97316');
-      }
-    });
-  }
 
   if (net.active && net.isHost) {
     netSend({
@@ -2370,8 +2395,8 @@ function applyAuthoritativeTurnResult(msg) {
   game.turnIdx = msg.turnIdx;
   game.turnTimeLeft = game.turnLimit;
   syncClassicHUD();
-  if (msg.roundOver) {
-    const alive = game.players.filter(p => p.hp > 0);
+  const alive = game.players.filter(p => p.hp > 0 && !p.disconnected);
+  if (msg.roundOver || alive.length <= 1) {
     finishRound(alive[0] || null);
   }
 }
@@ -2380,12 +2405,23 @@ function maybeTriggerCpuTurn() {
   if (!game || game.phase !== 'battle') return;
   if (net.active && !net.isHost) return;
   const p = game.players[game.turnIdx];
-  if (!p || p.type === 'human' || p.hp <= 0) return;
+  if (!p || p.type === 'human') return;
+  if (p.hp <= 0 || p.disconnected) {
+    settleTanksAndAdvanceTurn();
+    return;
+  }
 
   setTimeout(() => {
     if (!game || game.phase !== 'battle' || game.turnIdx !== p.idx) return;
-    const targets = game.players.filter(t => t.idx !== p.idx && t.hp > 0);
-    if (targets.length === 0) return;
+    if (p.hp <= 0 || p.disconnected) {
+      settleTanksAndAdvanceTurn();
+      return;
+    }
+    const targets = game.players.filter(t => t.idx !== p.idx && t.hp > 0 && !t.disconnected);
+    if (targets.length === 0) {
+      settleTanksAndAdvanceTurn();
+      return;
+    }
     const tgt = targets[Math.floor(Math.random() * targets.length)];
     const dx = tgt.x - p.x;
     const dirRight = dx >= 0;
@@ -2433,7 +2469,7 @@ function maybeTriggerCpuTurn() {
 }
 
 function finishRound(winner) {
-  if (!game) return;
+  if (!game || game.phase === 'round_end') return;
   game.phase = 'round_end';
   if (winner) {
     const sMult = winner.salvageMult || 1;
@@ -2482,8 +2518,8 @@ function finishRound(winner) {
         if (!pl) return '<div></div>';
         return `
           <div class="flex flex-col items-center">
-            <span class="text-[10px] font-black text-[#141a0c] truncate max-w-full">${pl.name}</span>
-            <div class="w-full ${heights[idx]} rounded-t-lg bg-[#2d4a18] border-2 border-[#141a0c] flex items-center justify-center text-white font-black text-xs shadow">
+            <span class="text-[10px] font-black text-white truncate max-w-full mb-1">${pl.name}</span>
+            <div class="w-full ${heights[idx]} rounded-t-lg bg-emerald-700 border border-emerald-400/50 flex items-center justify-center text-white font-black text-xs shadow">
               ${medals[idx]}
             </div>
           </div>
@@ -2493,8 +2529,8 @@ function finishRound(winner) {
       const topDmg = [...game.players].sort((a, b) => (b.matchDmg || 0) - (a.matchDmg || 0))[0];
       const topKills = [...game.players].sort((a, b) => (b.matchKills || 0) - (a.matchKills || 0))[0];
       mvpEl.innerHTML = `
-        ${topDmg && topDmg.matchDmg > 0 ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-100 border border-amber-700/40 text-amber-950">💥 Demolitionist: ${topDmg.name} (${topDmg.matchDmg} DMG)</span>` : ''}
-        ${topKills && topKills.matchKills > 0 ? `<span class="px-2.5 py-0.5 rounded-full bg-red-100 border border-red-700/40 text-red-950">☠️ Executioner: ${topKills.name} (${topKills.matchKills} KOs)</span>` : ''}
+        ${topDmg && topDmg.matchDmg > 0 ? `<span class="px-2.5 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-amber-200">💥 Demolitionist: ${topDmg.name} (${topDmg.matchDmg} DMG)</span>` : ''}
+        ${topKills && topKills.matchKills > 0 ? `<span class="px-2.5 py-0.5 rounded-full bg-red-500/20 border border-red-400/50 text-red-200">☠️ Executioner: ${topKills.name} (${topKills.matchKills} KOs)</span>` : ''}
       `;
     } else {
       pod.classList.add('hidden');
@@ -2516,11 +2552,11 @@ function finishRound(winner) {
     st.innerHTML = sorted.map((p, i) => `
       <div class="flex items-center justify-between">
         <div class="flex items-center gap-2">
-          <span>#${i + 1}</span>
+          <span class="text-amber-300">#${i + 1}</span>
           <span class="w-3 h-3 rounded-full inline-block" style="background:${p.color}"></span>
           <span>${p.name}</span>
         </div>
-        <span class="text-emerald-900">${p.score} pts · $${p.cash.toLocaleString()}</span>
+        <span class="text-emerald-400">${p.score} pts · $${p.cash.toLocaleString()}</span>
       </div>
     `).join('');
   }
@@ -2569,6 +2605,13 @@ const FIXED_DT = 1 / 60;
 
 function stepSimulation(dt) {
   if (!game || game.phase !== 'battle') return;
+
+  // Dead-tank turn guard: never freeze if active player died unexpectedly
+  const activePl = game.players[game.turnIdx];
+  if ((!activePl || activePl.hp <= 0 || activePl.disconnected) && game.projectiles.length === 0) {
+    settleTanksAndAdvanceTurn();
+    return;
+  }
 
   if (game.hitStopTimer > 0) {
     game.hitStopTimer = Math.max(0, game.hitStopTimer - dt);
@@ -2643,7 +2686,7 @@ function stepSimulation(dt) {
   });
 
   if (game.weather === 'rain' || game.weather === 'snow') {
-    const cap = game.quality === 'low' ? 30 : 85;
+    const cap = game.quality === 'low' ? 35 : 95;
     while (game.weatherParticles.length < cap) {
       game.weatherParticles.push({
         x: Math.random() * STAGE_W,
@@ -2822,7 +2865,6 @@ function gameLoop(now) {
       mctx.fillStyle = skyG;
       mctx.fillRect(0, 0, mini.width, mini.height);
 
-      // Pedestal Hill
       mctx.fillStyle = '#3f6212';
       mctx.beginPath();
       mctx.ellipse(mini.width / 2, mini.height + 16, 125, 44, 0, Math.PI, 0);
@@ -3036,8 +3078,8 @@ function bindEvents() {
     advanceAfterRoundModal(true);
   });
 
-  on('btn-drive-left', 'click', () => { if (isLocalTurn()) driveActiveTank(-1, true); });
-  on('btn-drive-right', 'click', () => { if (isLocalTurn()) driveActiveTank(1, true); });
+  bindHoldRepeat('btn-drive-left', () => { if (isLocalTurn()) driveActiveTank(-1, true); });
+  bindHoldRepeat('btn-drive-right', () => { if (isLocalTurn()) driveActiveTank(1, true); });
   on('btn-use-repair', 'click', () => { if (isLocalTurn()) useRepairKit(true); });
   on('btn-overdrive', 'click', () => { if (isLocalTurn()) activateOverdrive(true); });
   on('touch-overdrive', 'click', () => { if (isLocalTurn()) activateOverdrive(true); });
