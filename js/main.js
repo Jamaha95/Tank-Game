@@ -2233,7 +2233,7 @@ function detonateProjectile(proj) {
 
   game.explosions.push({
     x, y, maxR: radius * 1.3, t: 0, dur: isBig ? 0.68 : 0.38,
-    isNuke: weap.type === 'nuke', isDirt: weap.type === 'dirt'
+    isNuke: weap.type === 'nuke', isDirt: weap.type === 'dirt', isLaser: weap.type === 'laser'
   });
 
   const pCount = game.quality === 'low' ? 12 : isBig ? 42 : 22;
