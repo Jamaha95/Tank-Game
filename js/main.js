@@ -354,7 +354,7 @@ async function submitAuthForm() {
   }
 }
 
-/* ==================== TANK HANGAR MODAL (LIVE 9-CHASSIS SILHOUETTES & COLOR PICKER) ==================== */
+/* ==================== TANK HANGAR MODAL ==================== */
 function getHangarProfile() {
   if (hangarTargetIdx >= 0 && roster[hangarTargetIdx]) {
     return roster[hangarTargetIdx].profile;
@@ -2233,7 +2233,7 @@ function detonateProjectile(proj) {
 
   game.explosions.push({
     x, y, maxR: radius * 1.3, t: 0, dur: isBig ? 0.68 : 0.38,
-    isNuke: weap.type === 'nuke', isDirt: weap.type === 'dirt'
+    isNuke: weap.type === 'nuke', isDirt: weap.type === 'dirt', isLaser: weap.type === 'laser'
   });
 
   const pCount = game.quality === 'low' ? 12 : isBig ? 42 : 22;
@@ -2713,7 +2713,6 @@ function stepSimulation(dt) {
     }
   });
 
-  // Low-HP smoke & sparks (automatically stops once repaired above threshold)
   game.players.forEach(p => {
     if (p.recoil > 0) p.recoil = Math.max(0, p.recoil - dt * 4.5);
     if (p.bounceY > 0) p.bounceY = Math.max(0, p.bounceY - dt * 8);
