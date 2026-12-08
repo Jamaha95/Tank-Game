@@ -1,4 +1,4 @@
-// js/renderer.js — Stage 2 Graphics Overhaul: 4-layer parallax, atmospheric depth, stratified terrain & offscreen bloom
+// js/renderer.js — Stage 3 Environment Effects: Forest mist/leaves, Volcano ash/embers, Arctic blizzards & Desert sandstorms
 import { STAGE_W, STAGE_H } from './catalogs.js';
 
 export const sfx = {
@@ -893,6 +893,73 @@ function drawBiomeFoliage(ctx, biome, x, y, sc, wind = 0, t = 0) {
   ctx.restore();
 }
 
+/* ==================== STAGE 3 BIOME ATMOSPHERE & WEATHER OVERLAYS ==================== */
+function renderBiomeAtmosphere(ctx, state, t, wind) {
+  if (!ctx || !state || state.quality === 'low') return;
+
+  if (state.biome === 'forest' || state.biome === 'mountains') {
+    // Drifting forest fog & falling leaves
+    const fog = ctx.createLinearGradient(0, STAGE_H * 0.52, 0, STAGE_H);
+    fog.addColorStop(0, 'rgba(187, 247, 208, 0)');
+    fog.addColorStop(1, 'rgba(187, 247, 208, 0.14)');
+    ctx.fillStyle = fog;
+    ctx.fillRect(0, STAGE_H * 0.52, STAGE_W, STAGE_H * 0.48);
+
+    ctx.save();
+    for (let i = 0; i < 16; i++) {
+      const lx = (((i * 197 + t * (16 + wind * 0.7) + Math.sin(t * 2 + i) * 24) % STAGE_W) + STAGE_W) % STAGE_W;
+      const ly = (i * 89 + t * 34) % (STAGE_H * 0.85);
+      ctx.save();
+      ctx.translate(lx, ly);
+      ctx.rotate(Math.sin(t * 3 + i) * 0.8);
+      ctx.fillStyle = i % 2 === 0 ? 'rgba(132, 204, 22, 0.65)' : 'rgba(234, 179, 8, 0.65)';
+      ctx.beginPath();
+      ctx.ellipse(0, 0, 4.5, 2.2, 0, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.restore();
+    }
+    ctx.restore();
+  } else if (state.biome === 'volcano') {
+    // Rising volcanic embers, ash & warm heat shimmer
+    ctx.save();
+    const heat = ctx.createLinearGradient(0, STAGE_H * 0.55, 0, STAGE_H);
+    heat.addColorStop(0, 'rgba(249, 115, 22, 0)');
+    heat.addColorStop(1, 'rgba(249, 115, 22, 0.18)');
+    ctx.fillStyle = heat;
+    ctx.fillRect(0, STAGE_H * 0.55, STAGE_W, STAGE_H * 0.45);
+
+    for (let i = 0; i < 20; i++) {
+      const ex = (((i * 151 + Math.sin(t * 1.8 + i) * 32 + wind * 0.4) % STAGE_W) + STAGE_W) % STAGE_W;
+      const ey = STAGE_H - ((t * 48 + i * 41) % (STAGE_H * 0.85));
+      const isAsh = i % 3 === 0;
+      ctx.fillStyle = isAsh ? 'rgba(68, 64, 60, 0.65)' : 'rgba(251, 146, 60, 0.85)';
+      ctx.beginPath();
+      ctx.arc(ex, ey, isAsh ? 2.8 : 2.1, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  } else if (state.biome === 'arctic') {
+    // Cold glacial mist & blizzard wind gusts
+    const frost = ctx.createLinearGradient(0, STAGE_H * 0.55, 0, STAGE_H);
+    frost.addColorStop(0, 'rgba(224, 242, 254, 0)');
+    frost.addColorStop(1, 'rgba(224, 242, 254, 0.18)');
+    ctx.fillStyle = frost;
+    ctx.fillRect(0, STAGE_H * 0.55, STAGE_W, STAGE_H * 0.45);
+  } else if (state.biome === 'desert' || state.biome === 'canyon') {
+    // Blowing desert sand & dust motes
+    ctx.save();
+    for (let i = 0; i < 18; i++) {
+      const dx = (((i * 179 + t * (45 + wind * 1.6)) % STAGE_W) + STAGE_W) % STAGE_W;
+      const dy = 240 + ((i * 73 + Math.cos(t * 2 + i) * 18) % (STAGE_H - 260));
+      ctx.fillStyle = 'rgba(253, 224, 71, 0.35)';
+      ctx.beginPath();
+      ctx.ellipse(dx, dy, 6, 1.8, 0, 0, Math.PI * 2);
+      ctx.fill();
+    }
+    ctx.restore();
+  }
+}
+
 export function renderBattlefieldScene(canvas, state) {
   if (!canvas || !state) return;
   const ctx = canvas.getContext('2d');
@@ -1004,7 +1071,6 @@ export function renderBattlefieldScene(canvas, state) {
   }
 
   // 2. 4-Layer Parallax Horizons + Atmospheric Haze
-  // Far misty horizon
   ctx.fillStyle = state.biome === 'volcano' ? 'rgba(92, 28, 22, 0.26)' : 'rgba(255, 255, 255, 0.10)';
   ctx.beginPath();
   ctx.moveTo(0, STAGE_H);
@@ -1016,7 +1082,6 @@ export function renderBattlefieldScene(canvas, state) {
   ctx.closePath();
   ctx.fill();
 
-  // Mid-far mountain ridge
   ctx.fillStyle = state.biome === 'volcano' ? 'rgba(68, 22, 18, 0.48)' : 'rgba(15, 38, 72, 0.34)';
   ctx.beginPath();
   ctx.moveTo(0, STAGE_H);
@@ -1028,7 +1093,6 @@ export function renderBattlefieldScene(canvas, state) {
   ctx.closePath();
   ctx.fill();
 
-  // Mid-near hills
   ctx.fillStyle = state.biome === 'volcano' ? 'rgba(41, 16, 14, 0.58)' : 'rgba(15, 34, 64, 0.48)';
   ctx.beginPath();
   ctx.moveTo(0, STAGE_H);
@@ -1040,7 +1104,6 @@ export function renderBattlefieldScene(canvas, state) {
   ctx.closePath();
   ctx.fill();
 
-  // Atmospheric depth band above foreground
   const depthMist = ctx.createLinearGradient(0, 390, 0, 560);
   depthMist.addColorStop(0, 'rgba(226, 232, 240, 0)');
   depthMist.addColorStop(1, state.biome === 'volcano' ? 'rgba(234, 88, 12, 0.14)' : 'rgba(186, 230, 253, 0.14)');
@@ -1163,7 +1226,6 @@ export function renderBattlefieldScene(canvas, state) {
       ctx.restore();
     }
 
-    // Multi-layer Geological Strata Bands
     [24, 58].forEach((offsetY, idx) => {
       ctx.fillStyle = idx === 0 ? 'rgba(2, 6, 23, 0.22)' : 'rgba(2, 6, 23, 0.32)';
       ctx.beginPath();
@@ -1176,7 +1238,6 @@ export function renderBattlefieldScene(canvas, state) {
       ctx.fill();
     });
 
-    // Subsurface Rock Outcrops & Fossils
     ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
     (state.fossils || []).forEach(fs => {
       const gy = terrain[Math.min(STAGE_W - 1, Math.max(0, fs.x))] || STAGE_H;
@@ -1187,7 +1248,6 @@ export function renderBattlefieldScene(canvas, state) {
       }
     });
 
-    // Settled Snow Blanket
     if (state.weather === 'snow') {
       ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
       ctx.beginPath();
@@ -1203,7 +1263,6 @@ export function renderBattlefieldScene(canvas, state) {
       ctx.fill();
     }
 
-    // Top Surface Rim & Wind-Bending Grass Blades on Forest/Mountain
     ctx.strokeStyle = state.weather === 'snow' || state.biome === 'arctic'
       ? '#ffffff'
       : state.biome === 'desert' || state.biome === 'canyon'
@@ -1236,7 +1295,6 @@ export function renderBattlefieldScene(canvas, state) {
       ctx.restore();
     }
 
-    // Scorched Ash Crust & Subterranean Glowing Magma Cracks on Blast Craters
     (state.craters || []).forEach(cr => {
       const start = Math.max(0, cr.x - cr.r);
       const end = Math.min(STAGE_W - 1, cr.x + cr.r);
@@ -1265,6 +1323,9 @@ export function renderBattlefieldScene(canvas, state) {
       }
     });
   }
+
+  // Stage 3 Per-Biome Atmosphere Overlay
+  renderBiomeAtmosphere(ctx, state, t, wind);
 
   // Swirling Wormhole Portals & Energy Bumpers
   const pulse = Math.sin(now * 0.006) * 3;
@@ -1479,7 +1540,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Active Weather Particles
+  // Active Weather Particles (Rain Streaks + Splash Rings, OR Snowflakes)
   if (state.weather === 'rain') {
     const rainDrops = Array.isArray(state.weatherParticles) && state.weatherParticles.length > 0
       ? state.weatherParticles
@@ -1675,7 +1736,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
-  // Offscreen Bloom Pass for Bright Projectiles, Explosions, Portals & Lava
+  // Offscreen Bloom Pass
   renderBloomPass(ctx, state, t);
 
   ctx.restore();
