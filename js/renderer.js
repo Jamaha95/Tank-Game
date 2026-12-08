@@ -27,44 +27,44 @@ export const sfx = {
     g.gain.exponentialRampToValueAtTime(0.001, now + 0.05);
     osc.connect(g).connect(ctx.destination);
     osc.start(now);
-    osc.stop(now + 0.055);
-  },
-  fire(isLaser = false) {
-    const ctx = this.ensure();
-    if (!ctx) return;
-    const now = ctx.currentTime;
-    const osc = ctx.createOscillator();
-    const g = ctx.createGain();
-    osc.type = isLaser ? 'sawtooth' : 'sine';
-    osc.frequency.setValueAtTime(isLaser ? 780 : 170, now);
-    osc.frequency.exponentialRampToValueAtTime(isLaser ? 190 : 42, now + 0.18);
-    g.gain.setValueAtTime(0.24, now);
-    g.gain.exponentialRampToValueAtTime(0.001, now + 0.22);
-    osc.connect(g).connect(ctx.destination);
-    osc.start(now);
-    osc.stop(now + 0.24);
-  },
-  boom(big = false) {
-    const ctx = this.ensure();
-    if (!ctx) return;
-    const dur = big ? 0.65 : 0.32;
-    const len = Math.floor(ctx.sampleRate * dur);
-    const buf = ctx.createBuffer(1, len, ctx.sampleRate);
-    const data = buf.getChannelData(0);
-    for (let i = 0; i < len; i++) {
-      data[i] = (Math.random() * 2 - 1) * Math.pow(1 - i / len, 1.8);
-    }
-    const src = ctx.createBufferSource();
-    src.buffer = buf;
-    const flt = ctx.createBiquadFilter();
-    flt.type = 'lowpass';
-    flt.frequency.setValueAtTime(big ? 420 : 680, ctx.currentTime);
-    flt.frequency.exponentialRampToValueAtTime(90, ctx.currentTime + dur);
-    const g = ctx.createGain();
-    g.gain.setValueAtTime(big ? 0.42 : 0.26, ctx.currentTime);
+      g.gain.setValueAtTime(big ? 0.42 : 0.26, ctx.currentTime);
     g.gain.exponentialRampToValueAtTime(0.001, ctx.currentTime + dur);
     src.connect(flt).connect(g).connect(ctx.destination);
     src.start();
+  },
+  clang() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [880, 1320].forEach(freq => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'sine';
+      osc.frequency.setValueAtTime(freq, now);
+      osc.frequency.exponentialRampToValueAtTime(freq * 0.72, now + 0.16);
+      g.gain.setValueAtTime(0.11, now);
+      g.gain.exponentialRampToValueAtTime(0.001, now + 0.17);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(now);
+      osc.stop(now + 0.18);
+    });
+  },
+  fanfare() {
+    const ctx = this.ensure();
+    if (!ctx) return;
+    const now = ctx.currentTime;
+    [523.25, 659.25, 783.99, 1046.5].forEach((freq, i) => {
+      const osc = ctx.createOscillator();
+      const g = ctx.createGain();
+      osc.type = 'triangle';
+      const t0 = now + i * 0.09;
+      osc.frequency.setValueAtTime(freq, t0);
+      g.gain.setValueAtTime(0.14, t0);
+      g.gain.exponentialRampToValueAtTime(0.001, t0 + 0.38);
+      osc.connect(g).connect(ctx.destination);
+      osc.start(t0);
+      osc.stop(t0 + 0.4);
+    });
   }
 };
 
@@ -234,40 +234,181 @@ export function drawMiniIcon(canvas, color, type) {
   ctx.restore();
 }
 
-export function renderTitleBackground() {
+const dioramaState = {
+  initialized: false,
+  clouds: [],
+  birds: [],
+  shells: [],
+  bursts: [],
+  lastShot: 0
+};
+
+export function renderTitleBackground(now = performance.now()) {
   const c = document.getElementById('title-bg-canvas');
   if (!c) return;
-  c.width = window.innerWidth;
-  c.height = window.innerHeight;
+  if (c.width !== window.innerWidth || c.height !== window.innerHeight) {
+    c.width = window.innerWidth;
+    c.height = window.innerHeight;
+  }
+  const w = c.width;
+  const h = c.height;
   const ctx = c.getContext('2d');
-  ctx.clearRect(0, 0, c.width, c.height);
 
-  const cx = c.width * 0.48;
-  const cy = c.height * 0.72;
-  const sc = Math.min(c.width / 820, 1.35);
+  if (!dioramaState.initialized) {
+    dioramaState.initialized = true;
+    dioramaState.clouds = Array.from({ length: 5 }, (_, i) => ({
+      x: (w / 4) * i,
+      y: h * (0.12 + (i % 3) * 0.06),
+      s: 0.7 + (i % 3) * 0.25,
+      v: 14 + i * 3
+    }));
+    dioramaState.birds = Array.from({ length: 4 }, (_, i) => ({
+      x: w * 0.15 + i * 160,
+      y: h * (0.18 + (i % 2) * 0.07),
+      v: 28 + i * 5
+    }));
+  }
 
-  ctx.save();
-  const g = ctx.createRadialGradient(cx + 95 * sc, cy - 125 * sc, 10, cx + 220 * sc, cy - 190 * sc, 260 * sc);
-  g.addColorStop(0, 'rgba(247, 254, 231, 0.72)');
-  g.addColorStop(0.45, 'rgba(190, 242, 100, 0.22)');
-  g.addColorStop(1, 'rgba(190, 242, 100, 0)');
-  ctx.fillStyle = g;
+  // 1. Rich Sunset / Twilight Battle Sky
+  const sky = ctx.createLinearGradient(0, 0, 0, h);
+  sky.addColorStop(0, '#0f172a');
+  sky.addColorStop(0.32, '#1e3a8a');
+  sky.addColorStop(0.62, '#d97706');
+  sky.addColorStop(0.82, '#fde047');
+  sky.addColorStop(1, '#14532d');
+  ctx.fillStyle = sky;
+  ctx.fillRect(0, 0, w, h);
+
+  // 2. Setting Sun & Volumetric Rays
+  const sunX = w * 0.5;
+  const sunY = h * 0.58;
+  const sunG = ctx.createRadialGradient(sunX, sunY, 15, sunX, sunY, Math.max(w, h) * 0.45);
+  sunG.addColorStop(0, 'rgba(254, 249, 195, 0.95)');
+  sunG.addColorStop(0.28, 'rgba(251, 191, 36, 0.45)');
+  sunG.addColorStop(1, 'rgba(251, 191, 36, 0)');
+  ctx.fillStyle = sunG;
   ctx.beginPath();
-  ctx.moveTo(cx + 50 * sc, cy - 95 * sc);
-  ctx.lineTo(cx + 380 * sc, cy - 290 * sc);
-  ctx.lineTo(cx + 420 * sc, cy - 140 * sc);
+  ctx.arc(sunX, sunY, Math.max(w, h) * 0.45, 0, Math.PI * 2);
+  ctx.fill();
+
+  // 3. Parallax Mountain Ridges
+  ctx.fillStyle = 'rgba(30, 41, 59, 0.52)';
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  for (let x = 0; x <= w + 80; x += 80) {
+    ctx.lineTo(x, h * 0.56 - Math.sin(x * 0.004) * 75 - Math.cos(x * 0.009) * 35);
+  }
+  ctx.lineTo(w, h);
+  ctx.fill();
+
+  // 4. Drifting Clouds & Flying Birds
+  ctx.fillStyle = 'rgba(255, 247, 237, 0.34)';
+  dioramaState.clouds.forEach(cl => {
+    cl.x = (cl.x + cl.v * 0.016) % (w + 180);
+    const cx = cl.x - 90;
+    ctx.beginPath();
+    ctx.arc(cx, cl.y, 24 * cl.s, 0, Math.PI * 2);
+    ctx.arc(cx + 26 * cl.s, cl.y - 7 * cl.s, 28 * cl.s, 0, Math.PI * 2);
+    ctx.arc(cx + 52 * cl.s, cl.y, 22 * cl.s, 0, Math.PI * 2);
+    ctx.fill();
+  });
+
+  ctx.strokeStyle = 'rgba(15, 23, 42, 0.55)';
+  ctx.lineWidth = 2;
+  dioramaState.birds.forEach((b, idx) => {
+    b.x = (b.x + b.v * 0.016) % (w + 80);
+    const flap = Math.sin(now * 0.009 + idx) * 4.5;
+    ctx.beginPath();
+    ctx.moveTo(b.x - 7, b.y + flap);
+    ctx.quadraticCurveTo(b.x - 2, b.y - 4, b.x, b.y);
+    ctx.quadraticCurveTo(b.x + 2, b.y - 4, b.x + 7, b.y + flap);
+    ctx.stroke();
+  });
+
+  // 5. Distant Background Artillery Skirmish
+  if (now - dioramaState.lastShot > 2600 && dioramaState.shells.length < 2) {
+    dioramaState.lastShot = now;
+    const fromLeft = Math.random() < 0.5;
+    dioramaState.shells.push({
+      x: fromLeft ? w * 0.14 : w * 0.86,
+      y: h * 0.67,
+      vx: fromLeft ? w * 0.24 : -w * 0.24,
+      vy: -h * 0.42,
+      trail: []
+    });
+  }
+
+  dioramaState.shells = dioramaState.shells.filter(sh => {
+    sh.vy += h * 0.34 * 0.016;
+    sh.x += sh.vx * 0.016;
+    sh.y += sh.vy * 0.016;
+    sh.trail.push({ x: sh.x, y: sh.y });
+    if (sh.trail.length > 18) sh.trail.shift();
+
+    ctx.strokeStyle = 'rgba(254, 240, 138, 0.55)';
+    ctx.lineWidth = 2;
+    ctx.beginPath();
+    sh.trail.forEach((pt, i) => (i === 0 ? ctx.moveTo(pt.x, pt.y) : ctx.lineTo(pt.x, pt.y)));
+    ctx.stroke();
+
+    ctx.fillStyle = '#fef08a';
+    ctx.beginPath();
+    ctx.arc(sh.x, sh.y, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+
+    if (sh.y >= h * 0.69) {
+      dioramaState.bursts.push({ x: sh.x, y: h * 0.69, t: 0 });
+      return false;
+    }
+    return true;
+  });
+
+  dioramaState.bursts = dioramaState.bursts.filter(b => {
+    b.t += 0.028;
+    const r = Math.sin(Math.min(1, b.t) * Math.PI) * 32;
+    ctx.save();
+    ctx.globalAlpha = Math.max(0, 1 - b.t);
+    ctx.fillStyle = '#fb923c';
+    ctx.beginPath();
+    ctx.arc(b.x, b.y, Math.max(2, r), 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+    return b.t < 1;
+  });
+
+  // 6. Foreground Rolling Hills & Spotlight Beam
+  ctx.fillStyle = '#1a2e05';
+  ctx.beginPath();
+  ctx.moveTo(0, h);
+  for (let x = 0; x <= w + 40; x += 40) {
+    ctx.lineTo(x, h * 0.72 - Math.sin(x * 0.005 + 1.1) * 38);
+  }
+  ctx.lineTo(w, h);
+  ctx.fill();
+
+  ctx.strokeStyle = '#65a30d';
+  ctx.lineWidth = 4;
+  ctx.beginPath();
+  for (let x = 0; x <= w + 40; x += 40) {
+    const gy = h * 0.72 - Math.sin(x * 0.005 + 1.1) * 38;
+    if (x === 0) ctx.moveTo(x, gy);
+    else ctx.lineTo(x, gy);
+  }
+  ctx.stroke();
+
+  // Center Spotlight Cone behind Hero Tank Card
+  const spotG = ctx.createLinearGradient(sunX, h * 0.25, sunX, h * 0.72);
+  spotG.addColorStop(0, 'rgba(254, 249, 195, 0)');
+  spotG.addColorStop(0.5, 'rgba(254, 249, 195, 0.14)');
+  spotG.addColorStop(1, 'rgba(190, 242, 100, 0.24)');
+  ctx.fillStyle = spotG;
+  ctx.beginPath();
+  ctx.moveTo(sunX - 70, h * 0.25);
+  ctx.lineTo(sunX + 70, h * 0.25);
+  ctx.lineTo(sunX + 185, h * 0.72);
+  ctx.lineTo(sunX - 185, h * 0.72);
   ctx.closePath();
   ctx.fill();
-
-  ctx.fillStyle = 'rgba(24, 33, 14, 0.65)';
-  ctx.beginPath();
-  ctx.arc(cx, cy - 70 * sc, 56 * sc, Math.PI, 0);
-  ctx.fill();
-  ctx.fillRect(cx - 140 * sc, cy - 72 * sc, 280 * sc, 65 * sc);
-  ctx.beginPath();
-  ctx.roundRect(cx - 165 * sc, cy - 18 * sc, 330 * sc, 68 * sc, 32 * sc);
-  ctx.fill();
-  ctx.restore();
 }
 
 export function renderBattlefieldScene(canvas, game) {
