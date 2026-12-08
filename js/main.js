@@ -462,7 +462,6 @@ function renderHangar() {
     });
   }
 
-  // Render all 9 uniquely sculpted Tank Silhouettes in your chosen color!
   const chList = $('hangar-chassis-list');
   if (chList) {
     chList.innerHTML = '';
@@ -1820,7 +1819,7 @@ function maybeSpawnSupplyCrate() {
   if (!game || (net.active && !net.isHost)) return;
   if (game.crates.length >= 2 || game.rng() > 0.45) return;
   const types = [
-    { kind: 'cash', label: '+$4,000', color: '#facc15' },
+    { kind: 'cash', label: '+$6,000', color: '#facc15' },
     { kind: 'repair', label: '+2 Repair', color: '#4ade80' },
     { kind: 'nuke', label: '+1 Small Atom', color: '#f97316' }
   ];
@@ -1832,7 +1831,7 @@ function maybeSpawnSupplyCrate() {
 
 function grantCrateReward(p, cr) {
   sfx.click();
-  if (cr.kind === 'cash') p.cash += 4000;
+  if (cr.kind === 'cash') p.cash += 6000;
   else if (cr.kind === 'repair') p.items.repair = (p.items.repair || 0) + 2;
   else if (cr.kind === 'nuke') p.ammo.small_atom = (p.ammo.small_atom || 0) + 1;
   addFloatingText(p.x, p.y - 38, `🎁 ${cr.label}!`, cr.color);
@@ -2237,7 +2236,6 @@ function detonateProjectile(proj) {
     isNuke: weap.type === 'nuke', isDirt: weap.type === 'dirt'
   });
 
-  // Layered fireball sparks + tumbling rock/soil debris chunks
   const pCount = game.quality === 'low' ? 12 : isBig ? 42 : 22;
   for (let i = 0; i < pCount; i++) {
     const a = -Math.PI * Math.random();
@@ -2321,7 +2319,7 @@ function detonateProjectile(proj) {
           const sMult = owner.salvageMult || 1;
           const shotDist = Math.abs(owner.x - target.x);
           owner.score += dmg * 100 + (target.hp === 0 ? 1500 : 0);
-          owner.cash += Math.round((dmg * 45 + (target.hp === 0 ? 1500 : 0)) * sMult);
+          owner.cash += Math.round((dmg * 68 + (target.hp === 0 ? 2250 : 0)) * sMult * 1.5);
           owner.matchDmg = (owner.matchDmg || 0) + dmg;
           owner.overdrive = Math.min(100, (owner.overdrive || 0) + Math.round(dmg * 1.45));
           if (target.hp === 0) owner.matchKills = (owner.matchKills || 0) + 1;
@@ -2521,7 +2519,7 @@ function finishRound(winner) {
   if (winner) {
     const sMult = winner.salvageMult || 1;
     winner.score += 3000;
-    winner.cash += Math.round(5000 * sMult);
+    winner.cash += Math.round(7500 * sMult * 1.5);
   }
 
   const isMatchOver = game.round >= game.totalRounds;
@@ -2550,7 +2548,7 @@ function finishRound(winner) {
 
   setText('round-modal-icon', isMatchOver ? '👑' : '🏆');
   setText('round-modal-title', isMatchOver ? 'VICTORY PODIUM!' : `ROUND ${game.round} COMPLETE`);
-  setText('round-modal-sub', winner ? `${winner.name} wins the round! (+$5,000 bonus${isMatchOver ? ' · +30 🏆' : ''})` : 'Draw — mutual destruction!');
+  setText('round-modal-sub', winner ? `${winner.name} wins the round! (+$11,250 bonus${isMatchOver ? ' · +30 🏆' : ''})` : 'Draw — mutual destruction!');
 
   const pod = $('round-podium-visual');
   const mvpEl = $('round-mvp-strip');
@@ -2715,19 +2713,23 @@ function stepSimulation(dt) {
     }
   });
 
+  // Low-HP smoke & sparks (automatically stops once repaired above threshold)
   game.players.forEach(p => {
     if (p.recoil > 0) p.recoil = Math.max(0, p.recoil - dt * 4.5);
     if (p.bounceY > 0) p.bounceY = Math.max(0, p.bounceY - dt * 8);
-    if (p.hp > 0 && p.hp < p.maxHp * 0.42 && Math.random() < dt * 7) {
-      game.particles.push({
-        x: p.x + (Math.random() - 0.5) * 10,
-        y: p.y - 12 * p.scale,
-        vx: game.wind * 0.3 + (Math.random() - 0.5) * 12,
-        vy: -38 - Math.random() * 25,
-        life: 0.7, maxLife: 0.7,
-        color: 'rgba(71, 85, 105, 0.65)',
-        size: 4 + Math.random() * 3
-      });
+    if (p.hp > 0 && p.hp < p.maxHp * 0.65) {
+      const ratio = p.hp / Math.max(1, p.maxHp);
+      if (Math.random() < dt * (ratio < 0.3 ? 13 : 7)) {
+        game.particles.push({
+          x: p.x + (Math.random() - 0.5) * 14,
+          y: p.y - 12 * p.scale,
+          vx: game.wind * 0.3 + (Math.random() - 0.5) * 18,
+          vy: -42 - Math.random() * 28,
+          life: 0.75, maxLife: 0.75,
+          color: ratio < 0.25 && Math.random() < 0.35 ? '#facc15' : 'rgba(51, 65, 85, 0.75)',
+          size: ratio < 0.25 ? 4.5 : 3.8
+        });
+      }
     }
   });
 
