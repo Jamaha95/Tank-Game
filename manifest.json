@@ -1,0 +1,17 @@
+{
+"name": "TANKS — Classic Artillery HD 2.5D",
+"short_name": "TANKS 2.5D",
+"description": "Multiplayer 2.5D Artillery Tank Battle Game",
+"start_url": "./index.html",
+"display": "fullscreen",
+"orientation": "landscape",
+"background_color": "#1e2614",
+"theme_color": "#2b381b",
+"icons": [
+{
+"src": "data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 128 128'%3E%3Crect width='128' height='128' rx='26' fill='%232b381b'/%3E%3Cpath d='M64 42 L106 20 L109 27 L67 49 Z' fill='%23111827'/%3E%3Cpath d='M42 54 A22 22 0 0 1 86 54 Z' fill='%2316a34a' stroke='%23111827' stroke-width='4'/%3E%3Crect x='24' y='54' width='80' height='22' rx='6' fill='%2316a34a' stroke='%23111827' stroke-width='4'/%3E%3Crect x='20' y='74' width='88' height='18' rx='9' fill='%231e293b' stroke='%23111827' stroke-width='4'/%3E%3C/svg%3E",
+"sizes": "128x128",
+"type": "image/svg+xml"
+}
+]
+}
