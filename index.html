@@ -676,4 +676,115 @@
         <div id="victory-chest-box" class="hidden bg-amber-500/15 border border-amber-400/60 rounded-xl p-3 flex items-center justify-between gap-2">
           <div class="text-left">
             <div class="font-black text-xs text-amber-300">🎁 VICTORY CHEST EARNED!</div>
-            <div id="victory-chest-desc" class="text-[11px] font-bold text-amber-100">Tap to crack open bonus coins
+            <div id="victory-chest-desc" class="text-[11px] font-bold text-amber-100">Tap to crack open bonus coins!</div>
+          </div>
+          <button id="btn-open-chest" type="button" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shadow">OPEN CHEST</button>
+        </div>
+        <div class="flex gap-2">
+          <button id="btn-round-rematch" type="button" class="hidden ui-pill-btn flex-1 py-2.5 text-base tracking-wider cursor-pointer">
+            🔄 REMATCH
+          </button>
+          <button id="btn-round-next" type="button" class="ui-cta-btn flex-1 py-2.5 text-2xl tracking-wider cursor-pointer">
+            NEXT ROUND
+          </button>
+        </div>
+      </div>
+    </div>
+
+    <!-- ==================== 10B. TROPHY ROAD MODAL ==================== -->
+    <div id="trophy-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto">
+      <div class="arena-panel max-w-2xl w-full p-4 sm:p-5 flex flex-col gap-3 max-h-[88vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2.5">
+          <div>
+            <h3 class="font-['Impact','Arial_Black',sans-serif] text-2xl sm:text-3xl text-amber-300 tracking-wide leading-none">COMMANDER TROPHY ROAD</h3>
+            <p id="trophy-road-sub" class="text-[11px] font-bold text-slate-300 mt-1">Win matches (+30 🏆) to climb divisions and claim milestone chests!</p>
+          </div>
+          <button id="btn-close-trophy" type="button" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-black text-xs cursor-pointer">Close ✓</button>
+        </div>
+        <div id="trophy-road-list" class="flex flex-col gap-2"></div>
+      </div>
+    </div>
+
+    <!-- ==================== 11. ONLINE HELP MODAL ==================== -->
+    <div id="help-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="arena-panel max-w-md w-full p-5 space-y-2.5 text-xs text-slate-200">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+          <h3 class="font-['Impact','Arial_Black',sans-serif] text-2xl text-amber-300 tracking-wide">HOW TO PLAY ONLINE</h3>
+          <button id="btn-close-help" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-black cursor-pointer">X</button>
+        </div>
+        <p class="font-semibold leading-relaxed">
+          1. <b class="text-white">Create Your Account:</b> Click <b class="text-lime-300">Login</b> at the top-left to protect your cash, trophies, daily bounties &amp; unlocked chassis.
+        </p>
+        <p class="font-semibold leading-relaxed">
+          2. <b class="text-white">Create Online Lobby:</b> Tap <b class="text-emerald-300">Host Online</b> to get a 5-letter Room Code &amp; shareable link. Your lobby also appears automatically in <b class="text-purple-300">Join Lobby</b> when Public is ticked.
+        </p>
+        <p class="font-semibold leading-relaxed">
+          3. <b class="text-white">Install on Mobile (PWA):</b> Open your GitHub Pages link on Android or iPhone and tap <b class="text-amber-300">Add to Home Screen</b> to run full-screen like a native app!
+        </p>
+      </div>
+    </div>
+
+    <!-- ==================== 12. COMMANDER ACCOUNT LOGIN / REGISTER MODAL ==================== -->
+    <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="arena-panel max-w-md w-full p-5 space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+          <div>
+            <h3 class="font-['Impact','Arial_Black',sans-serif] text-2xl text-amber-300 tracking-wide">COMMANDER ACCOUNT</h3>
+            <p class="text-[10.5px] font-bold text-slate-300">Sign in or register to protect cash, trophies, paint &amp; upgrades</p>
+          </div>
+          <button id="btn-close-auth" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-black text-xs cursor-pointer">X</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-700 text-xs font-black">
+          <button id="tab-auth-login" type="button" class="py-1.5 rounded-lg bg-emerald-600 text-white cursor-pointer">🔑 LOG IN</button>
+          <button id="tab-auth-register" type="button" class="py-1.5 rounded-lg text-slate-300 cursor-pointer">🎖️ CREATE ACCOUNT</button>
+        </div>
+
+        <div class="space-y-2.5 text-xs font-black text-slate-200">
+          <label class="flex flex-col gap-1">
+            <span>COMMANDER USERNAME</span>
+            <input id="auth-username" type="text" maxlength="16" placeholder="e.g. Jack"
+              class="bg-slate-950 border-2 border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 font-bold text-sm text-white outline-none" />
+          </label>
+          <label class="flex flex-col gap-1">
+            <span id="auth-pass-label">PASSWORD</span>
+            <div class="flex items-center bg-slate-950 border-2 border-slate-700 focus-within:border-amber-400 rounded-xl overflow-hidden">
+              <input id="auth-password" type="password" maxlength="32" placeholder="Enter password"
+                class="flex-1 px-3 py-2 font-bold text-sm text-white bg-transparent outline-none" />
+              <button id="btn-toggle-pass" type="button" class="px-2.5 py-2 text-[11px] font-black text-amber-300 cursor-pointer">Show</button>
+            </div>
+          </label>
+          <div id="auth-register-color-wrap" class="hidden flex items-center justify-between bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2">
+            <span>STARTING TANK PAINT</span>
+            <input id="auth-reg-color" type="color" value="#16a34a" class="w-9 h-7 rounded border border-slate-600 bg-transparent cursor-pointer" />
+          </div>
+          <div id="auth-error-msg" class="hidden text-red-200 bg-red-950/90 border border-red-500/60 rounded-xl px-3 py-1.5 text-[11px]"></div>
+        </div>
+
+        <button id="btn-auth-submit" type="button" class="ui-cta-btn w-full py-2.5 text-xl tracking-wider cursor-pointer">
+          LOG IN
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== 13. ONLINE MATCH ABORTED MODAL ==================== -->
+    <div id="match-aborted-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="arena-panel max-w-md w-full p-5 text-center space-y-3">
+        <div class="text-4xl">📡</div>
+        <h3 class="font-['Impact','Arial_Black',sans-serif] text-2xl text-amber-300 tracking-wide">ONLINE MATCH ENDED</h3>
+        <p id="match-aborted-reason" class="text-xs sm:text-sm font-bold text-slate-200">
+          An opponent disconnected. Online matches require at least 2 players to continue.
+        </p>
+        <button id="btn-aborted-ok" type="button" class="ui-cta-btn w-full py-2.5 text-xl tracking-wider cursor-pointer">
+          RETURN TO MENU
+        </button>
+      </div>
+    </div>
+
+    <!-- Non-blocking Toast Banner -->
+    <div id="toast-banner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-950/95 text-amber-300 text-xs font-black tracking-wide shadow-xl border border-amber-400/50 text-center max-w-[90vw]"></div>
+  </div>
+
+  <script type="module" src="./js/main.js"></script>
+</body>
+</html>
