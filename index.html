@@ -2,138 +2,136 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#1e2614" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#0f172a" />
   <meta name="apple-mobile-web-app-capable" content="yes" />
   <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
-  <title>TANKS — Classic Artillery (HD 2.5D)</title>
+  <title>TANKS — HD 2.5D Artillery Arena</title>
   <link rel="manifest" href="./manifest.json" />
   <script src="https://cdn.tailwindcss.com"></script>
   <link rel="stylesheet" href="./style.css" />
 </head>
-<body class="olive-stripes text-slate-900">
+<body class="bg-slate-950 text-slate-900">
   <div id="app" class="relative w-full h-full overflow-hidden">
 
-    <!-- ==================== 1. TITLE SCREEN ==================== -->
-    <section id="title-screen" class="relative w-full h-full flex flex-col items-center justify-center p-3 sm:p-5 overflow-y-auto">
-      <canvas id="title-bg-canvas" class="fixed inset-0 w-full h-full pointer-events-none opacity-45"></canvas>
+    <!-- ==================== 1. FULL-SCREEN MOBILE DIORAMA TITLE SCREEN ==================== -->
+    <section id="title-screen" class="relative w-full h-full flex flex-col justify-between p-3 sm:p-5 overflow-hidden">
+      <!-- Live Full-Screen Animated Battlefield Background -->
+      <canvas id="title-bg-canvas" class="fixed inset-0 w-full h-full pointer-events-none"></canvas>
 
-      <div class="relative z-10 w-full max-w-4xl flex flex-col gap-3 my-auto">
-        <header class="flex flex-wrap items-center justify-between gap-2">
-          <div>
-            <h1 class="tanks-logo text-5xl sm:text-6xl leading-none select-none">TANKS</h1>
-            <p class="text-[10px] sm:text-xs font-black tracking-widest text-[#d4e2bd] drop-shadow mt-0.5">
-              CLASSIC ARTILLERY · HD 2.5D MULTI-FILE EDITION
-            </p>
-          </div>
-          <div class="flex items-center gap-2 flex-wrap">
-            <button id="btn-open-trophy" type="button" class="olive-pill px-3.5 py-1.5 text-xs cursor-pointer">🏆 Trophy Road</button>
-            <button id="btn-open-bounties" type="button" class="olive-pill px-3.5 py-1.5 text-xs cursor-pointer">🎖️ Bounties &amp; Unlocks</button>
-            <button id="btn-sound" type="button" class="olive-pill px-3.5 py-1.5 text-xs cursor-pointer">🔊 Sound</button>
-            <button id="btn-fullscreen" type="button" class="olive-pill px-3.5 py-1.5 text-xs cursor-pointer">⛶ Fullscreen</button>
-            <button id="btn-help" type="button" class="olive-pill px-3.5 py-1.5 text-xs cursor-pointer">? Online Help</button>
-          </div>
-        </header>
-
-        <!-- Commander Account Card -->
-        <div class="sage-card p-3.5 sm:p-4 flex flex-col gap-2.5">
-          <div class="flex flex-wrap items-center justify-between gap-2">
-            <div>
-              <div class="flex items-center gap-2">
-                <h2 class="font-['Impact','Arial_Black',sans-serif] text-xl tracking-wide text-[#18200f] leading-none">COMMANDER ACCOUNT</h2>
-                <span id="cmd-auth-badge" class="px-2 py-0.5 rounded bg-[#1e3a0f] text-[#d9f99d] text-[9.5px] font-black">🔓 GUEST</span>
-              </div>
-              <p class="text-[10px] font-extrabold text-[#2a361b] mt-0.5">
-                SIGN IN WITH USERNAME &amp; PASSWORD TO SAVE CASH, TROPHIES, BOUNTIES &amp; UNLOCKED TANKS
-              </p>
+      <!-- Top Floating Mobile App Header Bar -->
+      <header class="relative z-10 w-full max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <!-- Left: Compact Commander Profile Pill -->
+        <div class="glass-hud-pill flex items-center gap-2.5 px-3 py-1.5 rounded-2xl">
+          <span id="cmd-color-dot" class="w-6 h-6 rounded-full border-2 border-white/80 shadow shrink-0" style="background:#16a34a"></span>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="cmd-display-name" class="font-black text-xs sm:text-sm text-white truncate max-w-[110px]">Player 1</span>
+              <span id="cmd-auth-badge" class="px-1.5 py-0.5 rounded bg-lime-500/25 border border-lime-400/50 text-lime-200 text-[9px] font-black">🔓 GUEST</span>
+              <span id="cmd-rank-badge" class="hidden sm:inline-block px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[9px] font-black">Private</span>
             </div>
-            <div class="flex items-center gap-1.5 flex-wrap text-[10px] font-extrabold text-[#242e17]">
-              <span>ACCOUNTS:</span>
-              <div id="saved-profiles-bar" class="flex items-center gap-1 flex-wrap"></div>
+            <div id="cmd-career-line" class="text-[10px] font-extrabold text-lime-300">
+              $20,000 · 0 Wins · 0 Kills
             </div>
           </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-2.5 bg-white/90 border-2 border-[#2c3520]/65 rounded-xl px-3 py-2">
-            <div class="flex items-center gap-2.5 flex-1 min-w-[175px]">
-              <span id="cmd-color-dot" class="w-6 h-6 rounded-full border-2 border-black/50 shrink-0" style="background:#16a34a"></span>
-              <div class="min-w-0">
-                <div class="flex items-center gap-1.5 flex-wrap">
-                  <span id="cmd-display-name" class="font-black text-sm sm:text-base text-[#111809] truncate">Player 1</span>
-                  <span id="cmd-rank-badge" class="px-1.5 py-0.5 rounded bg-amber-100 border border-amber-700/40 text-amber-950 text-[9.5px] font-black">Private</span>
-                  <span id="cmd-league-badge" class="px-1.5 py-0.5 rounded bg-sky-100 border border-sky-700/40 text-sky-950 text-[9.5px] font-black">🥉 0 🏆</span>
-                </div>
-                <div id="cmd-career-line" class="text-[10px] font-extrabold text-[#2f5414]">
-                  $20,000 · 0 Wins · 0 Kills
-                </div>
-              </div>
-            </div>
-            <div class="flex items-center gap-2 shrink-0 flex-wrap">
-              <canvas id="title-mini-tank" width="110" height="54" class="rounded-lg bg-gradient-to-b from-sky-300 to-lime-700 border-2 border-[#2c3520]/70"></canvas>
-              <div class="text-right hidden md:block">
-                <div id="cmd-chassis-label" class="text-[11px] font-black text-[#18200f]">M-26 Standard</div>
-                <div id="cmd-cash-label" class="text-[10px] font-extrabold text-[#2f5414]">Log in to protect</div>
-              </div>
-              <button id="btn-open-auth" type="button" class="px-3 py-1.5 rounded-full bg-[#1e3a0f] hover:bg-[#2d5418] text-[#d9f99d] text-xs font-black cursor-pointer shadow">
-                🔐 Login / Register
-              </button>
-              <button id="btn-logout-account" type="button" class="hidden px-2.5 py-1.5 rounded-full bg-red-800 hover:bg-red-700 text-white text-xs font-black cursor-pointer">
-                Log Out
-              </button>
-              <button id="btn-open-hangar" type="button" class="olive-pill px-3.5 py-1.5 text-xs cursor-pointer">
-                🎨 Tank Hangar
-              </button>
-            </div>
-          </div>
-        </div>
-
-        <!-- Three Main Play Mode Cards -->
-        <div class="grid grid-cols-1 md:grid-cols-3 gap-3">
-          <button id="btn-mode-create-online" type="button" class="sage-card p-4 text-left hover:brightness-105 active:translate-y-0.5 transition cursor-pointer flex flex-col justify-between gap-2">
-            <div>
-              <div class="text-2xl mb-1">🌐</div>
-              <h3 class="font-['Impact','Arial_Black',sans-serif] text-2xl tracking-wide text-[#18200f] leading-tight">CREATE ONLINE LOBBY</h3>
-              <p class="text-[11px] font-bold text-[#2b371c] mt-1">
-                Host a live room with a 5-letter code &amp; link. Choose 6 maps, weather, CPUs &amp; rounds.
-              </p>
-            </div>
-            <span class="inline-block self-start px-3 py-1 rounded-full bg-[#1f3b0f] text-[#d9f99d] text-[11px] font-black">HOST ROOM →</span>
+          <button id="btn-open-auth" type="button" class="ml-1 px-2.5 py-1 rounded-xl bg-lime-500 hover:bg-lime-400 text-slate-950 text-[10.5px] font-black cursor-pointer shadow">
+            🔐 Login
           </button>
-
-          <button id="btn-mode-browse-online" type="button" class="sage-card p-4 text-left hover:brightness-105 active:translate-y-0.5 transition cursor-pointer flex flex-col justify-between gap-2">
-            <div>
-              <div class="text-2xl mb-1">🔍</div>
-              <h3 class="font-['Impact','Arial_Black',sans-serif] text-2xl tracking-wide text-[#18200f] leading-tight">JOIN / BROWSE LOBBIES</h3>
-              <p class="text-[11px] font-bold text-[#2b371c] mt-1">
-                See live public lobbies running right now or join a friend using their 5-letter Room Code.
-              </p>
-            </div>
-            <span class="inline-block self-start px-3 py-1 rounded-full bg-[#1f3b0f] text-[#d9f99d] text-[11px] font-black">FIND LOBBY →</span>
-          </button>
-
-          <button id="btn-mode-local" type="button" class="sage-card p-4 text-left hover:brightness-105 active:translate-y-0.5 transition cursor-pointer flex flex-col justify-between gap-2">
-            <div>
-              <div class="text-2xl mb-1">🎮</div>
-              <h3 class="font-['Impact','Arial_Black',sans-serif] text-2xl tracking-wide text-[#18200f] leading-tight">LOCAL / VS CPU MATCH</h3>
-              <p class="text-[11px] font-bold text-[#2b371c] mt-1">
-                Play solo against Easy, Medium, or Hard CPUs or pass-and-play with 2–5 friends on one screen.
-              </p>
-            </div>
-            <span class="inline-block self-start px-3 py-1 rounded-full bg-[#1f3b0f] text-[#d9f99d] text-[11px] font-black">PLAY LOCAL →</span>
+          <button id="btn-logout-account" type="button" class="hidden px-2 py-1 rounded-xl bg-red-600 hover:bg-red-500 text-white text-[10px] font-black cursor-pointer">
+            Out
           </button>
         </div>
 
-        <div class="sage-card px-4 py-2.5 flex flex-wrap items-center justify-between gap-2 text-[10.5px] font-extrabold text-[#1c2610]">
-          <span>⌨️ <b>◄ / ►</b> Drive</span>
-          <span>🎯 <b>▲ / ▼</b> Aim Angle</span>
-          <span>⚡ <b>PgUp / PgDn</b> (or E/S) Power</span>
-          <span>🚀 <b>Q / W</b> Change Weapon</span>
-          <span>💥 <b>SPACE</b> or Drag Tank to Fire</span>
+        <!-- Center/Right: Trophy League Pill & Utility Buttons -->
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <button id="btn-open-trophy" type="button" class="glass-hud-pill hover:brightness-110 px-3 py-1.5 rounded-2xl flex items-center gap-1.5 cursor-pointer">
+            <span id="cmd-league-badge" class="text-xs font-black text-amber-300">🥉 0 🏆</span>
+            <span class="text-[9.5px] font-extrabold text-white/75 hidden sm:inline">TROPHY ROAD</span>
+          </button>
+          <button id="btn-open-bounties" type="button" class="glass-hud-pill hover:brightness-110 px-3 py-1.5 rounded-2xl text-xs font-black text-lime-200 cursor-pointer">
+            🎖️ Bounties
+          </button>
+          <button id="btn-sound" type="button" class="glass-hud-pill hover:brightness-110 px-3 py-1.5 rounded-2xl text-xs font-black text-white cursor-pointer">
+            🔊 Sound
+          </button>
+          <button id="btn-fullscreen" type="button" class="glass-hud-pill hover:brightness-110 px-3 py-1.5 rounded-2xl text-xs font-black text-white cursor-pointer">
+            ⛶
+          </button>
+          <button id="btn-help" type="button" class="glass-hud-pill hover:brightness-110 px-3 py-1.5 rounded-2xl text-xs font-black text-white cursor-pointer">
+            ?
+          </button>
+        </div>
+      </header>
+
+      <!-- Center Stage: Hero TANKS Logo + Live Spotlight Pedestal -->
+      <div class="relative z-10 w-full max-w-5xl mx-auto flex flex-col items-center justify-center my-auto text-center pointer-events-none">
+        <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-black/45 backdrop-blur-sm border border-white/20 text-[10px] font-black tracking-widest text-amber-300 mb-1">
+          <span>★ SEASON 1: IRON &amp; THUNDER ★</span>
+        </div>
+        <h1 class="tanks-logo text-6xl sm:text-8xl leading-none select-none">TANKS</h1>
+        <p class="text-[11px] sm:text-xs font-black tracking-[0.22em] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] mt-1">
+          HD 2.5D ARTILLERY ARENA
+        </p>
+
+        <!-- Foreground Tank Spotlight Card -->
+        <div class="pointer-events-auto mt-3 flex flex-col items-center">
+          <div class="relative rounded-2xl overflow-hidden border-2 border-white/35 shadow-2xl bg-black/30 backdrop-blur-xs">
+            <canvas id="title-mini-tank" width="220" height="96" class="block"></canvas>
+            <div class="px-3 py-1 bg-black/65 flex items-center justify-between gap-3 text-[10.5px] font-black">
+              <span id="cmd-chassis-label" class="text-lime-300">M-26 Standard</span>
+              <span id="cmd-cash-label" class="text-white/75">Guest Mode</span>
+            </div>
+          </div>
+
+          <!-- Quick Saved Account Switcher Pills -->
+          <div id="saved-profiles-bar" class="flex items-center justify-center gap-1.5 flex-wrap mt-2"></div>
         </div>
       </div>
+
+      <!-- Bottom Floating Brawl-Style Action Dock -->
+      <footer class="relative z-10 w-full max-w-4xl mx-auto flex flex-col gap-2">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <!-- Hangar / Customize -->
+          <button id="btn-open-hangar" type="button" class="brawl-btn brawl-btn-blue py-3 px-3 flex flex-col items-center justify-center cursor-pointer">
+            <span class="text-xl leading-none">🎨</span>
+            <span class="font-['Impact','Arial_Black',sans-serif] text-lg tracking-wider mt-0.5">HANGAR</span>
+            <span class="text-[9.5px] font-extrabold opacity-85">9 Tanks &amp; Overclock</span>
+          </button>
+
+          <!-- Browse / Join Online -->
+          <button id="btn-mode-browse-online" type="button" class="brawl-btn brawl-btn-purple py-3 px-3 flex flex-col items-center justify-center cursor-pointer">
+            <span class="text-xl leading-none">🔍</span>
+            <span class="font-['Impact','Arial_Black',sans-serif] text-lg tracking-wider mt-0.5">JOIN LOBBY</span>
+            <span class="text-[9.5px] font-extrabold opacity-85">Live Rooms &amp; Codes</span>
+          </button>
+
+          <!-- Host Online -->
+          <button id="btn-mode-create-online" type="button" class="brawl-btn brawl-btn-green py-3 px-3 flex flex-col items-center justify-center cursor-pointer">
+            <span class="text-xl leading-none">🌐</span>
+            <span class="font-['Impact','Arial_Black',sans-serif] text-lg tracking-wider mt-0.5">HOST ONLINE</span>
+            <span class="text-[9.5px] font-extrabold opacity-85">Create 2–5P Room</span>
+          </button>
+
+          <!-- Primary Play Local / vs CPU -->
+          <button id="btn-mode-local" type="button" class="brawl-btn brawl-btn-gold py-3 px-3 flex flex-col items-center justify-center cursor-pointer">
+            <span class="text-xl leading-none">⚔️</span>
+            <span class="font-['Impact','Arial_Black',sans-serif] text-xl tracking-wider mt-0.5">BATTLE!</span>
+            <span class="text-[9.5px] font-extrabold opacity-90">Solo vs CPU / Local</span>
+          </button>
+        </div>
+
+        <div class="hidden sm:flex items-center justify-center gap-5 text-[10.5px] font-extrabold text-white/80 drop-shadow">
+          <span>⌨️ <b>◄/►</b> Drive</span>
+          <span>🎯 <b>▲/▼</b> Aim</span>
+          <span>⚡ <b>PgUp/PgDn</b> Power</span>
+          <span>🚀 <b>Q/W</b> Weapon</span>
+          <span>💥 <b>SPACE</b> or Drag Tank to Fire</span>
+        </div>
+      </footer>
     </section>
 
     <!-- ==================== 2. LIVE PUBLIC LOBBIES BROWSER ==================== -->
-    <section id="browser-screen" class="hidden relative w-full h-full flex flex-col items-center p-3 sm:p-5 overflow-y-auto">
+    <section id="browser-screen" class="hidden olive-stripes relative w-full h-full flex flex-col items-center p-3 sm:p-5 overflow-y-auto">
       <div class="w-full max-w-3xl flex flex-col gap-3.5 my-auto">
         <div class="sage-card p-4 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -171,7 +169,7 @@
     </section>
 
     <!-- ==================== 3. ONLINE MULTIPLAYER LOBBY ROOM ==================== -->
-    <section id="lobby-screen" class="hidden relative w-full h-full flex flex-col items-center p-3 sm:p-5 overflow-y-auto">
+    <section id="lobby-screen" class="hidden olive-stripes relative w-full h-full flex flex-col items-center p-3 sm:p-5 overflow-y-auto">
       <div class="w-full max-w-4xl flex flex-col gap-3 my-auto">
         <div class="sage-card p-3.5 flex flex-wrap items-center justify-between gap-2.5">
           <div class="flex flex-wrap items-center gap-2.5">
@@ -304,7 +302,7 @@
     </section>
 
     <!-- ==================== 4. LOCAL / VS CPU SETUP SCREEN ==================== -->
-    <section id="local-screen" class="hidden relative w-full h-full flex flex-col items-center p-3 sm:p-5 overflow-y-auto">
+    <section id="local-screen" class="hidden olive-stripes relative w-full h-full flex flex-col items-center p-3 sm:p-5 overflow-y-auto">
       <div class="w-full max-w-4xl flex flex-col gap-3 my-auto">
         <div class="sage-card p-3.5 flex flex-wrap items-center justify-between gap-2">
           <div>
@@ -468,7 +466,6 @@
     <!-- ==================== 7. TOP HUD + HD 2.5D BATTLEFIELD + MOBILE THUMB DECK ==================== -->
     <section id="battle-screen" class="hidden relative w-full h-full flex flex-col overflow-hidden bg-sky-300">
       <div class="classic-hud shrink-0 px-2 py-1 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-[11px] z-20">
-        <!-- Col 1: Player, Fuel, Shield, Items, Overdrive -->
         <div class="flex flex-col gap-0.5">
           <div class="flex items-center gap-1.5">
             <span id="hud-player-dot" class="w-3.5 h-3.5 rounded-sm border border-black/40 inline-block"></span>
@@ -491,7 +488,6 @@
           </div>
         </div>
 
-        <!-- Col 2: Desktop Power Triangle & Angle Bar + FIRE -->
         <div class="hidden md:flex items-center gap-2.5">
           <div class="flex items-center gap-1">
             <div id="power-tri-wrap" class="power-tri-wrap" title="Drag up/down to set Power">
@@ -525,7 +521,6 @@
           </div>
         </div>
 
-        <!-- Col 3: Weapon Stepper + Cash + Wind -->
         <div class="flex flex-col gap-0.5">
           <div class="flex items-center border border-gray-600 rounded bg-white overflow-hidden">
             <button id="btn-weap-prev" type="button" class="px-2.5 py-1 md:py-0.5 bg-gray-200 hover:bg-gray-300 font-black cursor-pointer">◄</button>
@@ -540,7 +535,6 @@
           </div>
         </div>
 
-        <!-- Col 4: Quality + Follow Cam + Menu -->
         <div class="flex items-center gap-2">
           <div class="hidden sm:flex flex-col text-[10px] font-bold leading-tight">
             <label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="gfx-quality" value="high" checked class="accent-green-700" /> high</label>
@@ -556,11 +550,9 @@
         </div>
       </div>
 
-      <!-- Full-Viewport HD 2.5D Battlefield Canvas -->
       <div id="canvas-wrap" class="relative flex-1 w-full overflow-hidden">
         <canvas id="battle-canvas" class="block w-full h-full touch-none"></canvas>
 
-        <!-- Top-Left Round Pill & Combat Kill-Feed -->
         <div class="absolute top-2 left-2.5 flex flex-col gap-1 pointer-events-none max-w-[60vw]">
           <div id="battle-round-pill" class="self-start px-3 py-1 rounded-full bg-black/55 text-white text-[11px] sm:text-xs font-black tracking-wide">
             Round 1/3 • 🌲 Forest • ☀️ Sun
@@ -568,12 +560,10 @@
           <div id="battle-kill-feed" class="flex flex-col gap-0.5 text-[10.5px] font-extrabold text-white"></div>
         </div>
 
-        <!-- Top-Center Remote / Teleport Banner -->
         <div id="battle-status-banner" class="hidden absolute top-2.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-black/75 text-amber-300 text-xs font-black tracking-wide pointer-events-none">
           Waiting for opponent...
         </div>
 
-        <!-- Top-Right Vertical Scoreboard + Quick Tactical Emotes -->
         <div class="absolute top-2 right-2.5 flex flex-col items-end gap-1 pointer-events-none">
           <div id="battle-scoreboard" class="flex flex-col items-end gap-0.5"></div>
           <div class="flex items-center gap-1 pointer-events-auto mt-1">
@@ -735,10 +725,10 @@
           <button id="btn-close-help" type="button" class="px-2.5 py-1 rounded bg-[#2c3520] text-white font-black cursor-pointer">X</button>
         </div>
         <p class="font-bold leading-relaxed">
-          1. <b>Create Your Account:</b> Click <b>Login / Register</b> on the title screen to protect your cash, trophies, daily bounties &amp; unlocked chassis.
+          1. <b>Create Your Account:</b> Click <b>Login</b> at the top-left to protect your cash, trophies, daily bounties &amp; unlocked chassis.
         </p>
         <p class="font-bold leading-relaxed">
-          2. <b>Create Online Lobby:</b> Click <b>Create Online Lobby</b> to get a 5-letter Room Code &amp; shareable link. Your lobby also appears automatically in <b>Join / Browse Lobbies</b> when Public is ticked.
+          2. <b>Create Online Lobby:</b> Tap <b>Host Online</b> to get a 5-letter Room Code &amp; shareable link. Your lobby also appears automatically in <b>Join Lobby</b> when Public is ticked.
         </p>
         <p class="font-bold leading-relaxed">
           3. <b>Install on Mobile (PWA):</b> Open your GitHub Pages link on Android or iPhone and tap <b>Add to Home Screen</b> to run full-screen like a native app!

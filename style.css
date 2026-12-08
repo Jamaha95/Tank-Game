@@ -1,23 +1,69 @@
-* { box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
+{ box-sizing: border-box; -webkit-tap-highlight-color: transparent; }
 html, body {
 margin: 0; padding: 0; width: 100%; height: 100%;
-overflow: hidden; background: #1e2614;
+overflow: hidden; background: #0f172a;
 font-family: 'Segoe UI', Tahoma, Geneva, Verdana, sans-serif;
 user-select: none;
+padding-top: env(safe-area-inset-top);
+padding-bottom: env(safe-area-inset-bottom);
+padding-left: env(safe-area-inset-left);
+padding-right: env(safe-area-inset-right);
 }
 
-/\* Classic Metallic Olive Bevelled TANKS Title \*/
+/* Frosted Glass Top Commander & League Pills */
+.glass-hud-pill {
+background: linear-gradient(180deg, rgba(15, 23, 42, 0.78) 0%, rgba(15, 23, 42, 0.92) 100%);
+backdrop-filter: blur(8px);
+-webkit-backdrop-filter: blur(8px);
+border: 1.5px solid rgba(255, 255, 255, 0.24);
+box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 16px rgba(0, 0, 0, 0.45);
+transition: transform 0.08s ease, filter 0.12s ease;
+}
+.glass-hud-pill:active { transform: scale(0.96); }
+
+/* Glossy 3D Brawl-Style Bevelled Action Buttons */
+.brawl-btn {
+position: relative;
+border-radius: 18px;
+border: 2.5px solid rgba(15, 23, 42, 0.85);
+color: #ffffff;
+text-shadow: 0 2px 0 rgba(0, 0, 0, 0.65);
+box-shadow:
+inset 0 2px 0 rgba(255, 255, 255, 0.55),
+inset 0 -4px 0 rgba(0, 0, 0, 0.28),
+0 6px 16px rgba(0, 0, 0, 0.55);
+transition: transform 0.08s ease, filter 0.12s ease;
+}
+.brawl-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
+.brawl-btn:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 2px 6px rgba(0, 0, 0, 0.5); }
+
+.brawl-btn-blue {
+background: linear-gradient(180deg, #38bdf8 0%, #0284c7 52%, #0369a1 100%);
+}
+.brawl-btn-purple {
+background: linear-gradient(180deg, #c084fc 0%, #9333ea 52%, #6b21a8 100%);
+}
+.brawl-btn-green {
+background: linear-gradient(180deg, #4ade80 0%, #16a34a 52%, #15803d 100%);
+}
+.brawl-btn-gold {
+background: linear-gradient(180deg, #fde047 0%, #f59e0b 52%, #d97706 100%);
+color: #1c1917;
+text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+}
+
+/* Classic Metallic Olive Bevelled TANKS Title */
 .tanks-logo {
 font-family: 'Impact', 'Arial Black', sans-serif;
 letter-spacing: 0.06em;
-background: linear-gradient(180deg, #f3f7e8 0%, #c5d89e 28%, #6d853a 58%, #3c4d1d 85%, #8ca554 100%);
+background: linear-gradient(180deg, #ffffff 0%, #dcfce7 24%, #84cc16 56%, #3f6212 88%, #bef264 100%);
 -webkit-background-clip: text;
 -webkit-text-fill-color: transparent;
-filter: drop-shadow(0 3px 0 #18200d) drop-shadow(0 6px 10px rgba(0,0,0,0.65));
--webkit-text-stroke: 1.5px #1f2910;
+filter: drop-shadow(0 4px 0 #141c0b) drop-shadow(0 8px 16px rgba(0,0,0,0.75));
+-webkit-text-stroke: 1.5px #1a240e;
 }
 
-/\* Olive Camo Vertical Stripes \*/
+/* Olive Camo Vertical Stripes */
 .olive-stripes {
 background: repeating-linear-gradient(
 90deg,
@@ -26,16 +72,16 @@ background: repeating-linear-gradient(
 );
 }
 
-/\* Frosted Military Sage Card \*/
+/* Frosted Military Sage Card */
 .sage-card {
-background: linear-gradient(180deg, rgba(196, 209, 174, 0.95) 0%, rgba(164, 179, 140, 0.95) 100%);
+background: linear-gradient(180deg, rgba(196, 209, 174, 0.96) 0%, rgba(164, 179, 140, 0.96) 100%);
 border: 2px solid #2b351c;
-border-radius: 14px;
-box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 8px 22px rgba(0,0,0,0.5);
+border-radius: 16px;
+box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 10px 26px rgba(0,0,0,0.55);
 color: #161d0e;
 }
 
-/\* Olive Pill Utility Button \*/
+/* Olive Pill Utility Button */
 .olive-pill {
 background: linear-gradient(180deg, #cfdcb8 0%, #99ad78 55%, #7b8f5c 100%);
 border: 2px solid #253017;
@@ -48,12 +94,12 @@ transition: transform 0.08s ease, filter 0.12s ease;
 .olive-pill:hover { filter: brightness(1.07); }
 .olive-pill:active { transform: translateY(1px); }
 
-/\* Classic Red-Text Bevelled Military START Button \*/
+/* Classic Red-Text Bevelled Military START Button */
 .classic-start-btn {
 font-family: 'Impact', 'Arial Black', sans-serif;
 background: linear-gradient(180deg, #dce6c6 0%, #a5b884 48%, #778a58 52%, #97ab75 100%);
 border: 2.5px solid #202914;
-border-radius: 10px;
+border-radius: 12px;
 color: #dc2626;
 text-shadow: 0 1px 0 #ffffff, 0 2px 3px rgba(0,0,0,0.45);
 box-shadow: inset 0 2px 0 rgba(255,255,255,0.65), 0 5px 14px rgba(0,0,0,0.55);
@@ -63,14 +109,14 @@ transition: transform 0.08s ease, filter 0.12s ease;
 .classic-start-btn:active { transform: translateY(1px); }
 .classic-start-btn:disabled { opacity: 0.6; filter: grayscale(0.4); cursor: not-allowed; }
 
-/\* Tactile Mobile Thumb Controls \*/
+/* Tactile Mobile Thumb Controls */
 .mobile-tactile-btn {
 box-shadow: inset 0 1px 0 rgba(255,255,255,0.35), 0 4px 10px rgba(0,0,0,0.5);
 transition: transform 0.06s ease;
 }
 .mobile-tactile-btn:active { transform: scale(0.93); }
 
-/\* Classic Dark Olive Camo Shop Metal Surface \*/
+/* Classic Dark Olive Camo Shop Metal Surface */
 .camo-shop-bg {
 background-color: #1c2411;
 background-image:
@@ -80,7 +126,7 @@ repeating-linear-gradient(45deg, rgba(0,0,0,0.18) 0px, rgba(0,0,0,0.18) 6px, tra
 linear-gradient(180deg, #273318 0%, #161d0d 100%);
 }
 
-/\* Classic Boxed White Shop Row \*/
+/* Classic Boxed White Shop Row */
 .shop-row {
 display: grid;
 grid-template-columns: 28px 1fr 56px 26px 32px;
@@ -107,7 +153,7 @@ text-overflow: ellipsis;
 }
 .shop-cell:last-child { border-right: none; justify-content: center; background: #e5e7eb; }
 
-/\* Classic Top White/Silver Flash HUD Strip \*/
+/* Classic Top White/Silver Flash HUD Strip */
 .classic-hud {
 background: linear-gradient(180deg, #ffffff 0%, #e8ecf2 62%, #d5dce6 100%);
 border-bottom: 2px solid #94a3b8;
@@ -115,7 +161,7 @@ color: #111827;
 box-shadow: 0 2px 8px rgba(0,0,0,0.22);
 }
 
-/\* Classic Inverted Red Power Triangle \*/
+/* Classic Inverted Red Power Triangle */
 .power-tri-wrap {
 width: 34px; height: 38px; position: relative; cursor: ns-resize;
 display: flex; align-items: center; justify-content: center;
@@ -126,14 +172,14 @@ clip-path: polygon(0 0, 100% 0, 50% 100%);
 background: linear-gradient(180deg, #b91c1c 0%, #ef4444 45%, #fca5a5 100%);
 }
 
-/\* Classic Red Angle Slider Bar \*/
+/* Classic Red Angle Slider Bar */
 .angle-bar-wrap {
 width: 78px; height: 15px; position: relative; cursor: ew-resize;
 background: linear-gradient(90deg, #fca5a5 0%, #dc2626 50%, #991b1b 100%);
 border: 1px solid #475569; border-radius: 3px;
 }
 
-/\* Screen Shake on Heavy Blasts \*/
+/* Screen Shake on Heavy Blasts */
 @keyframes hud-shake {
 0%, 100% { transform: translate(0, 0); }
 20% { transform: translate(-4px, 3px); }
@@ -143,7 +189,7 @@ border: 1px solid #475569; border-radius: 3px;
 }
 .shake-active { animation: hud-shake 0.3s ease-out; }
 
-/\* Crisp Leaderboard Outline over Bright Sky \*/
+/* Crisp Leaderboard Outline over Bright Sky */
 .sky-score-text {
 font-family: 'Impact', 'Arial Black', sans-serif;
 text-shadow:
