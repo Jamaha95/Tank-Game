@@ -10,57 +10,56 @@ padding-left: env(safe-area-inset-left);
 padding-right: env(safe-area-inset-right);
 }
 
-/* Frosted Glass Top Commander & League Pills */
+/* Frosted Glass HUD Pill for Mobile Diorama Header */
 .glass-hud-pill {
-background: linear-gradient(180deg, rgba(15, 23, 42, 0.78) 0%, rgba(15, 23, 42, 0.92) 100%);
-backdrop-filter: blur(8px);
--webkit-backdrop-filter: blur(8px);
-border: 1.5px solid rgba(255, 255, 255, 0.24);
-box-shadow: inset 0 1px 0 rgba(255, 255, 255, 0.2), 0 6px 16px rgba(0, 0, 0, 0.45);
+background: rgba(15, 23, 42, 0.72);
+backdrop-filter: blur(10px);
+-webkit-backdrop-filter: blur(10px);
+border: 1.5px solid rgba(255, 255, 255, 0.22);
+box-shadow: 0 6px 18px rgba(0, 0, 0, 0.42);
 transition: transform 0.08s ease, filter 0.12s ease;
 }
-.glass-hud-pill:active { transform: scale(0.96); }
+.glass-hud-pill:active { transform: scale(0.97); }
 
 /* Glossy 3D Brawl-Style Bevelled Action Buttons */
 .brawl-btn {
-position: relative;
 border-radius: 18px;
 border: 2.5px solid rgba(15, 23, 42, 0.85);
 color: #ffffff;
-text-shadow: 0 2px 0 rgba(0, 0, 0, 0.65);
-box-shadow:
-inset 0 2px 0 rgba(255, 255, 255, 0.55),
-inset 0 -4px 0 rgba(0, 0, 0, 0.28),
-0 6px 16px rgba(0, 0, 0, 0.55);
-transition: transform 0.08s ease, filter 0.12s ease;
+text-shadow: 0 2px 0 rgba(0, 0, 0, 0.55);
+transition: transform 0.07s ease, filter 0.12s ease;
 }
-.brawl-btn:hover { filter: brightness(1.08); transform: translateY(-1px); }
-.brawl-btn:active { transform: translateY(2px); box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.35), 0 2px 6px rgba(0, 0, 0, 0.5); }
+.brawl-btn:hover { filter: brightness(1.07); }
+.brawl-btn:active { transform: translateY(3px); }
 
 .brawl-btn-blue {
-background: linear-gradient(180deg, #38bdf8 0%, #0284c7 52%, #0369a1 100%);
+background: linear-gradient(180deg, #38bdf8 0%, #0284c7 65%, #0369a1 100%);
+box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 5px 0 #0c4a6e, 0 8px 16px rgba(0, 0, 0, 0.45);
 }
 .brawl-btn-purple {
-background: linear-gradient(180deg, #c084fc 0%, #9333ea 52%, #6b21a8 100%);
+background: linear-gradient(180deg, #c084fc 0%, #9333ea 65%, #7e22ce 100%);
+box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 5px 0 #4c1d95, 0 8px 16px rgba(0, 0, 0, 0.45);
 }
 .brawl-btn-green {
-background: linear-gradient(180deg, #4ade80 0%, #16a34a 52%, #15803d 100%);
+background: linear-gradient(180deg, #4ade80 0%, #16a34a 65%, #15803d 100%);
+box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.55), 0 5px 0 #14532d, 0 8px 16px rgba(0, 0, 0, 0.45);
 }
 .brawl-btn-gold {
-background: linear-gradient(180deg, #fde047 0%, #f59e0b 52%, #d97706 100%);
+background: linear-gradient(180deg, #fde047 0%, #f59e0b 65%, #d97706 100%);
 color: #1c1917;
-text-shadow: 0 1px 0 rgba(255, 255, 255, 0.7);
+text-shadow: 0 1px 0 rgba(255, 255, 255, 0.65);
+box-shadow: inset 0 2px 0 rgba(255, 255, 255, 0.7), 0 5px 0 #78350f, 0 8px 16px rgba(0, 0, 0, 0.45);
 }
 
 /* Classic Metallic Olive Bevelled TANKS Title */
 .tanks-logo {
 font-family: 'Impact', 'Arial Black', sans-serif;
 letter-spacing: 0.06em;
-background: linear-gradient(180deg, #ffffff 0%, #dcfce7 24%, #84cc16 56%, #3f6212 88%, #bef264 100%);
+background: linear-gradient(180deg, #f3f7e8 0%, #c5d89e 28%, #6d853a 58%, #3c4d1d 85%, #8ca554 100%);
 -webkit-background-clip: text;
 -webkit-text-fill-color: transparent;
-filter: drop-shadow(0 4px 0 #141c0b) drop-shadow(0 8px 16px rgba(0,0,0,0.75));
--webkit-text-stroke: 1.5px #1a240e;
+filter: drop-shadow(0 3px 0 #18200d) drop-shadow(0 6px 10px rgba(0,0,0,0.65));
+-webkit-text-stroke: 1.5px #1f2910;
 }
 
 /* Olive Camo Vertical Stripes */
@@ -76,8 +75,8 @@ background: repeating-linear-gradient(
 .sage-card {
 background: linear-gradient(180deg, rgba(196, 209, 174, 0.96) 0%, rgba(164, 179, 140, 0.96) 100%);
 border: 2px solid #2b351c;
-border-radius: 16px;
-box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 10px 26px rgba(0,0,0,0.55);
+border-radius: 14px;
+box-shadow: inset 0 1px 0 rgba(255,255,255,0.55), 0 8px 22px rgba(0,0,0,0.5);
 color: #161d0e;
 }
 
@@ -99,7 +98,7 @@ transition: transform 0.08s ease, filter 0.12s ease;
 font-family: 'Impact', 'Arial Black', sans-serif;
 background: linear-gradient(180deg, #dce6c6 0%, #a5b884 48%, #778a58 52%, #97ab75 100%);
 border: 2.5px solid #202914;
-border-radius: 12px;
+border-radius: 10px;
 color: #dc2626;
 text-shadow: 0 1px 0 #ffffff, 0 2px 3px rgba(0,0,0,0.45);
 box-shadow: inset 0 2px 0 rgba(255,255,255,0.65), 0 5px 14px rgba(0,0,0,0.55);
@@ -209,3 +208,5 @@ text-shadow:
 ::-webkit-scrollbar { width: 7px; height: 7px; }
 ::-webkit-scrollbar-track { background: rgba(0,0,0,0.2); border-radius: 4px; }
 ::-webkit-scrollbar-thumb { background: rgba(132, 169, 76, 0.75); border-radius: 4px; }
+
+.hidden { display: none !important; }
