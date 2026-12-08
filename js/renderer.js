@@ -1,4 +1,4 @@
-// js/renderer.js — Stage 4 Tank Animations & Visuals: 9 distinct chassis, suspension/treads, damage/fire, wrecks & bloom
+// js/renderer.js — Safe Stage 2–5 battlefield renderer without per-frame ctx.filter freeze
 import { STAGE_W, STAGE_H } from './catalogs.js';
 
 export const sfx = {
@@ -79,7 +79,6 @@ export const sfx = {
   }
 };
 
-/* ==================== PROCEDURAL MICRO-GRAIN & OFFSCREEN BLOOM ==================== */
 let grainPattern = null;
 function getGrainPattern(ctx) {
   if (grainPattern) return grainPattern;
@@ -107,8 +106,8 @@ function getBloomCanvas() {
   if (bloomCanvas) return bloomCanvas;
   try {
     bloomCanvas = document.createElement('canvas');
-    bloomCanvas.width = 360;
-    bloomCanvas.height = 202;
+    bloomCanvas.width = 240;
+    bloomCanvas.height = 135;
   } catch {}
   return bloomCanvas;
 }
@@ -130,22 +129,22 @@ function renderBloomPass(targetCtx, state, t) {
   bctx.globalCompositeOperation = 'lighter';
 
   (state.projectiles || []).forEach(proj => {
-    const g = bctx.createRadialGradient(proj.x, proj.y, 1, proj.x, proj.y, 26);
-    g.addColorStop(0, '#ffffff');
+    const g = bctx.createRadialGradient(proj.x, proj.y, 1, proj.x, proj.y, 34);
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
     g.addColorStop(0.45, proj.weap?.color || '#f97316');
     g.addColorStop(1, 'rgba(249, 115, 22, 0)');
     bctx.fillStyle = g;
     bctx.beginPath();
-    bctx.arc(proj.x, proj.y, 26, 0, Math.PI * 2);
+    bctx.arc(proj.x, proj.y, 34, 0, Math.PI * 2);
     bctx.fill();
   });
 
   (state.explosions || []).forEach(ex => {
     const p = Math.min(1, ex.t / (ex.dur || 0.4));
-    const r = Math.max(8, ex.maxR * Math.sin(p * Math.PI) * 1.35);
+    const r = Math.max(8, ex.maxR * Math.sin(p * Math.PI) * 1.55);
     const g = bctx.createRadialGradient(ex.x, ex.y, 2, ex.x, ex.y, r);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.4, ex.isDirt ? '#a3e635' : '#fde047');
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
+    g.addColorStop(0.45, ex.isDirt ? '#a3e635' : ex.isLaser ? '#22d3ee' : '#fde047');
     g.addColorStop(1, 'rgba(249, 115, 22, 0)');
     bctx.fillStyle = g;
     bctx.beginPath();
@@ -154,31 +153,19 @@ function renderBloomPass(targetCtx, state, t) {
   });
 
   if (typeof state.hazardY === 'number' && state.hazardY < STAGE_H) {
-    const lg = bctx.createLinearGradient(0, state.hazardY - 18, 0, state.hazardY + 26);
+    const lg = bctx.createLinearGradient(0, state.hazardY - 22, 0, state.hazardY + 30);
     lg.addColorStop(0, 'rgba(254, 240, 138, 0)');
-    lg.addColorStop(0.5, 'rgba(251, 146, 60, 0.75)');
+    lg.addColorStop(0.5, 'rgba(251, 146, 60, 0.65)');
     lg.addColorStop(1, 'rgba(239, 68, 68, 0)');
     bctx.fillStyle = lg;
-    bctx.fillRect(0, state.hazardY - 18, STAGE_W, 44);
+    bctx.fillRect(0, state.hazardY - 22, STAGE_W, 52);
   }
-
-  (state.portals || []).forEach(pt => {
-    const g = bctx.createRadialGradient(pt.x, pt.y, 2, pt.x, pt.y, 38);
-    g.addColorStop(0, '#ffffff');
-    g.addColorStop(0.5, pt.color || '#38bdf8');
-    g.addColorStop(1, 'rgba(56, 189, 248, 0)');
-    bctx.fillStyle = g;
-    bctx.beginPath();
-    bctx.arc(pt.x, pt.y, 38, 0, Math.PI * 2);
-    bctx.fill();
-  });
 
   bctx.restore();
 
   targetCtx.save();
   targetCtx.globalCompositeOperation = 'lighter';
-  targetCtx.globalAlpha = 0.52 + Math.sin(t * 4) * 0.04;
-  targetCtx.filter = 'blur(6px)';
+  targetCtx.globalAlpha = 0.42 + Math.sin(t * 4) * 0.03;
   targetCtx.drawImage(bc, 0, 0, STAGE_W, STAGE_H);
   targetCtx.restore();
 }
@@ -213,7 +200,6 @@ function makeArmorGradient(ctx, color, skinId, topY, botY) {
   return g;
 }
 
-/* ==================== STAGE 4 TANK RENDERER (ANIMATIONS, UPGRADES & DAMAGE) ==================== */
 export function drawTankPreview(
   ctx,
   x,
@@ -242,13 +228,11 @@ export function drawTankPreview(
   const now = performance.now();
   const t = now * 0.001;
 
-  // Ground contact shadow
   ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
   ctx.beginPath();
   ctx.ellipse(0, 4.5, 27, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Visible Engine / Mobility Upgrade Booster Pack on Rear Hull
   if (hasEngineUpgrade || chassisId === 'viper' || chassisId === 'valkyrie') {
     ctx.fillStyle = '#334155';
     ctx.strokeStyle = '#090d16';
@@ -262,11 +246,9 @@ export function drawTankPreview(
     ctx.fillRect(-26 - (isActiveTurn ? 2 : 0), -10.5, isActiveTurn ? 3.5 : 1.8, 4);
   }
 
-  // Subtle idle turret breathing/sway on active tank
   const idleSway = isActiveTurn && recoil === 0 ? Math.sin(t * 3.2) * 0.8 : 0;
   const effectiveAngle = angleDeg + idleSway;
 
-  // 1. BARREL SYSTEM
   ctx.save();
   const pivotY = (chassisId === 'goliath' || chassisId === 'mammoth' || chassisId === 'inferno') ? -16.5 : -14;
   ctx.translate(0, pivotY);
@@ -330,7 +312,6 @@ export function drawTankPreview(
   }
   ctx.restore();
 
-  // 2. TURRET & HULL SILHOUETTE
   ctx.strokeStyle = '#090d16';
   ctx.lineWidth = 1.7;
 
@@ -470,7 +451,6 @@ export function drawTankPreview(
     ctx.fill();
   }
 
-  // Visible Extra Armor Plates when Upgraded in Shop
   if (armorLevel > 0) {
     ctx.fillStyle = '#94a3b8';
     ctx.strokeStyle = '#0f172a';
@@ -486,7 +466,6 @@ export function drawTankPreview(
     }
   }
 
-  // Visible Battle Damage Cracks & Hull Fire below 65% HP (clears on repair!)
   if (hpRatio < 0.65) {
     const dmgIntensity = Math.min(1, (0.65 - hpRatio) / 0.55);
     ctx.save();
@@ -503,7 +482,6 @@ export function drawTankPreview(
     }
     ctx.stroke();
 
-    // Hull fire flickering at critical HP (< 22%)
     if (hpRatio < 0.22) {
       ctx.globalCompositeOperation = 'lighter';
       const flick = 0.7 + 0.3 * Math.sin(t * 19);
@@ -541,7 +519,6 @@ export function drawTankPreview(
     ctx.fillRect(-16, -6.4, 32, 2.2);
   }
 
-  // 3. TREADS OR ANTI-GRAVITY THRUSTERS
   if (chassisId === 'valkyrie') {
     const hoverPulse = 0.7 + 0.3 * Math.sin(now * 0.01);
     const glow = ctx.createLinearGradient(0, -4, 0, 8);
@@ -581,7 +558,6 @@ export function drawTankPreview(
       ctx.beginPath();
       ctx.arc(wx, 0.2, 2.4, 0, Math.PI * 2);
       ctx.fill();
-      // Rotating hub spoke indicator
       ctx.strokeStyle = '#0f172a';
       ctx.lineWidth = 1;
       ctx.beginPath();
@@ -600,7 +576,6 @@ export function drawTankPreview(
   ctx.restore();
 }
 
-/* ==================== DESTROYED TANK WRECK RENDERER ==================== */
 function drawTankWreck(ctx, p, t) {
   if (!ctx || !p) return;
   const sc = p.scale || 1;
@@ -609,7 +584,6 @@ function drawTankWreck(ctx, p, t) {
   ctx.rotate(p.slopeRad || 0);
   ctx.scale(sc, sc);
 
-  // Charred hull shell
   ctx.fillStyle = '#1e293b';
   ctx.strokeStyle = '#090d16';
   ctx.lineWidth = 1.6;
@@ -618,13 +592,11 @@ function drawTankWreck(ctx, p, t) {
   ctx.fill();
   ctx.stroke();
 
-  // Broken track assembly
   ctx.fillStyle = '#090d16';
   ctx.beginPath();
   ctx.roundRect(-20, -3.5, 40, 6.5, 3);
   ctx.fill();
 
-  // Tilted / blown turret beside hull
   ctx.save();
   ctx.translate(-8, -11);
   ctx.rotate(-0.35);
@@ -635,7 +607,6 @@ function drawTankWreck(ctx, p, t) {
   ctx.stroke();
   ctx.restore();
 
-  // Smoldering ember on wreck
   const glow = 0.4 + 0.35 * Math.sin(t * 8 + p.idx);
   ctx.fillStyle = `rgba(249, 115, 22, ${glow})`;
   ctx.beginPath();
@@ -1054,7 +1025,6 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.translate(-(state.camX || STAGE_W / 2), -(state.camY || STAGE_H / 2));
   }
 
-  // 1. Dynamic Time-of-Day Sky Gradient per Biome
   const sky = ctx.createLinearGradient(0, 0, 0, STAGE_H);
   if (state.biome === 'volcano') {
     sky.addColorStop(0, '#140508');
@@ -1080,7 +1050,6 @@ export function renderBattlefieldScene(canvas, state) {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, STAGE_W, STAGE_H);
 
-  // Storm Lightning Bolt & Sky Flash
   if (state.weather === 'rain' && state.quality !== 'low') {
     const boltCycle = t % 5.2;
     if (boltCycle < 0.22) {
@@ -1091,8 +1060,6 @@ export function renderBattlefieldScene(canvas, state) {
 
       const bx = 280 + ((Math.floor(t / 5.2) * 430) % (STAGE_W - 560));
       ctx.strokeStyle = '#ffffff';
-      ctx.shadowColor = '#38bdf8';
-      ctx.shadowBlur = 18;
       ctx.lineWidth = 3.5;
       ctx.beginPath();
       ctx.moveTo(bx, 20);
@@ -1105,7 +1072,6 @@ export function renderBattlefieldScene(canvas, state) {
     }
   }
 
-  // Arctic Aurora Borealis
   if (state.biome === 'arctic') {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -1127,7 +1093,6 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
-  // Volumetric Sun Disc & Halo
   if (typeof state.sunX === 'number') {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -1142,7 +1107,6 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
-  // 2. 4-Layer Parallax Horizons + Atmospheric Haze
   ctx.fillStyle = state.biome === 'volcano' ? 'rgba(92, 28, 22, 0.26)' : 'rgba(255, 255, 255, 0.10)';
   ctx.beginPath();
   ctx.moveTo(0, STAGE_H);
@@ -1182,7 +1146,6 @@ export function renderBattlefieldScene(canvas, state) {
   ctx.fillStyle = depthMist;
   ctx.fillRect(0, 390, STAGE_W, 170);
 
-  // Soft Volumetric Shaded Clouds
   (state.clouds || []).forEach(c => {
     const sc = c.scale || 1;
     ctx.save();
@@ -1206,7 +1169,6 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Live Wind Ribbons & Sandstorm Haze
   const wind = state.wind || 0;
   if (Math.abs(wind) >= 4 && state.quality !== 'low') {
     ctx.save();
@@ -1234,7 +1196,6 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
-  // Birds
   ctx.strokeStyle = 'rgba(15, 23, 42, 0.6)';
   ctx.lineWidth = 1.8;
   (state.birds || []).forEach(b => {
@@ -1246,11 +1207,11 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.stroke();
   });
 
-  // 3. Textured 2.5D Destructible Terrain + Strata + Rock Outcrops + Foliage + Craters
   const terrain = state.terrain;
-  if (terrain && terrain.length > 0) {
+  const maxTx = terrain ? terrain.length - 1 : -1;
+  if (terrain && maxTx > 0) {
     (state.trees || []).forEach(tr => {
-      const tx = Math.max(10, Math.min(STAGE_W - 10, Math.floor(tr.x)));
+      const tx = Math.max(0, Math.min(maxTx, Math.floor(tr.x)));
       const ty = terrain[tx];
       if (typeof ty === 'number') drawBiomeFoliage(ctx, state.biome, tx, ty + 2, tr.scale || 1, wind, t);
     });
@@ -1277,10 +1238,10 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.fillStyle = tGrad;
     ctx.beginPath();
     ctx.moveTo(0, STAGE_H);
-    for (let x = 0; x < terrain.length; x += 2) {
+    for (let x = 0; x <= maxTx; x += 2) {
       ctx.lineTo(x, terrain[x]);
     }
-    ctx.lineTo(STAGE_W, terrain[STAGE_W - 1] ?? STAGE_H);
+    ctx.lineTo(STAGE_W, terrain[maxTx] ?? STAGE_H);
     ctx.lineTo(STAGE_W, STAGE_H);
     ctx.closePath();
     ctx.fill();
@@ -1290,7 +1251,7 @@ export function renderBattlefieldScene(canvas, state) {
       ctx.save();
       ctx.beginPath();
       ctx.moveTo(0, STAGE_H);
-      for (let x = 0; x < terrain.length; x += 4) ctx.lineTo(x, terrain[x]);
+      for (let x = 0; x <= maxTx; x += 4) ctx.lineTo(x, terrain[x]);
       ctx.lineTo(STAGE_W, STAGE_H);
       ctx.closePath();
       ctx.fillStyle = pat;
@@ -1302,7 +1263,7 @@ export function renderBattlefieldScene(canvas, state) {
       ctx.fillStyle = idx === 0 ? 'rgba(2, 6, 23, 0.22)' : 'rgba(2, 6, 23, 0.32)';
       ctx.beginPath();
       ctx.moveTo(0, STAGE_H);
-      for (let x = 0; x < terrain.length; x += 6) {
+      for (let x = 0; x <= maxTx; x += 6) {
         ctx.lineTo(x, terrain[x] + offsetY);
       }
       ctx.lineTo(STAGE_W, STAGE_H);
@@ -1312,7 +1273,8 @@ export function renderBattlefieldScene(canvas, state) {
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
     (state.fossils || []).forEach(fs => {
-      const gy = terrain[Math.min(STAGE_W - 1, Math.max(0, fs.x))] || STAGE_H;
+      const fxIdx = Math.min(maxTx, Math.max(0, Math.floor(fs.x)));
+      const gy = terrain[fxIdx] || STAGE_H;
       if (fs.y > gy + 14) {
         ctx.beginPath();
         ctx.roundRect(fs.x - (fs.r || 6), fs.y - (fs.r || 6) * 0.7, (fs.r || 6) * 2, (fs.r || 6) * 1.4, 3);
@@ -1323,12 +1285,12 @@ export function renderBattlefieldScene(canvas, state) {
     if (state.weather === 'snow') {
       ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
       ctx.beginPath();
-      for (let x = 0; x < terrain.length; x += 4) {
+      for (let x = 0; x <= maxTx; x += 4) {
         const drift = 4.5 + Math.sin(x * 0.03 + t) * 1.5;
         if (x === 0) ctx.moveTo(x, terrain[x] - drift);
         else ctx.lineTo(x, terrain[x] - drift);
       }
-      for (let x = terrain.length - 1; x >= 0; x -= 4) {
+      for (let x = maxTx; x >= 0; x -= 4) {
         ctx.lineTo(x, terrain[x] + 2);
       }
       ctx.closePath();
@@ -1344,7 +1306,7 @@ export function renderBattlefieldScene(canvas, state) {
           : '#a3e635';
     ctx.lineWidth = 5;
     ctx.beginPath();
-    for (let x = 0; x < terrain.length; x += 2) {
+    for (let x = 0; x <= maxTx; x += 2) {
       if (x === 0) ctx.moveTo(x, terrain[x]);
       else ctx.lineTo(x, terrain[x]);
     }
@@ -1355,7 +1317,7 @@ export function renderBattlefieldScene(canvas, state) {
       ctx.strokeStyle = 'rgba(190, 242, 100, 0.55)';
       ctx.lineWidth = 1.3;
       const bladeSway = Math.sin(t * 3) * Math.max(-4, Math.min(4, wind * 0.09));
-      for (let gx = 24; gx < STAGE_W - 24; gx += 36) {
+      for (let gx = 24; gx < maxTx - 24; gx += 36) {
         const gy = terrain[gx];
         ctx.beginPath();
         ctx.moveTo(gx, gy);
@@ -1369,7 +1331,7 @@ export function renderBattlefieldScene(canvas, state) {
 
     (state.craters || []).forEach(cr => {
       const start = Math.max(0, cr.x - cr.r);
-      const end = Math.min(STAGE_W - 1, cr.x + cr.r);
+      const end = Math.min(maxTx, cr.x + cr.r);
       ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
       ctx.lineWidth = 4.5;
       ctx.beginPath();
@@ -1379,7 +1341,8 @@ export function renderBattlefieldScene(canvas, state) {
       }
       ctx.stroke();
 
-      const cy = terrain[Math.min(STAGE_W - 1, Math.max(0, cr.x))] || STAGE_H;
+      const cIdx = Math.min(maxTx, Math.max(0, Math.floor(cr.x)));
+      const cy = terrain[cIdx] || STAGE_H;
       if (cy < STAGE_H - 25) {
         ctx.save();
         ctx.strokeStyle = 'rgba(251, 146, 60, 0.65)';
@@ -1396,10 +1359,8 @@ export function renderBattlefieldScene(canvas, state) {
     });
   }
 
-  // Stage 3 Per-Biome Atmosphere Overlay
   renderBiomeAtmosphere(ctx, state, t, wind);
 
-  // Swirling Wormhole Portals & Energy Bumpers
   const pulse = Math.sin(now * 0.006) * 3;
   (state.portals || []).forEach(pt => {
     ctx.save();
@@ -1431,7 +1392,6 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Strapped Military Supply Crates + Swaying Parachute
   (state.crates || []).forEach(cr => {
     ctx.save();
     if (!cr.landed) {
@@ -1485,7 +1445,6 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Radial Aiming Protractor Gauge + Ballistic Trajectory Dots
   const active = state.players && state.players[state.turnIdx];
   if (active && active.hp > 0 && active.type === 'human' && (!state.projectiles || state.projectiles.length === 0)) {
     const rad = (active.angle * Math.PI) / 180;
@@ -1536,7 +1495,6 @@ export function renderBattlefieldScene(canvas, state) {
     }
   }
 
-  // 2.5D Tanks, Destroyed Tank Wrecks, Damage/Upgrade Visuals & HP Bar
   (state.players || []).forEach(p => {
     if (p.hp <= 0) {
       if (!p.disconnected && typeof p.x === 'number' && typeof p.y === 'number') {
@@ -1619,7 +1577,6 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Active Weather Particles
   if (state.weather === 'rain') {
     const rainDrops = Array.isArray(state.weatherParticles) && state.weatherParticles.length > 0
       ? state.weatherParticles
@@ -1666,16 +1623,27 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
-  // Projectiles with Fiery Rocket Plumes & Additive Glow
   (state.projectiles || []).forEach(proj => {
+    const wType = proj.weap?.type || 'shell';
     if (Array.isArray(proj.trail) && proj.trail.length > 1) {
       ctx.save();
       ctx.globalCompositeOperation = 'lighter';
       for (let i = 1; i < proj.trail.length; i++) {
         const ratio = i / proj.trail.length;
-        ctx.strokeStyle = i > proj.trail.length - 7 ? '#fef08a' : (proj.weap?.color || '#f97316');
-        ctx.globalAlpha = ratio * 0.85;
-        ctx.lineWidth = 1.5 + ratio * 4.5;
+        ctx.globalAlpha = ratio * 0.9;
+        if (wType === 'laser') {
+          ctx.strokeStyle = i > proj.trail.length - 4 ? '#ffffff' : '#22d3ee';
+          ctx.lineWidth = 2 + ratio * 4;
+        } else if (wType === 'nuke') {
+          ctx.strokeStyle = i > proj.trail.length - 8 ? '#fef08a' : '#f97316';
+          ctx.lineWidth = 3 + ratio * 7;
+        } else if (wType === 'volcano' || wType === 'napalm') {
+          ctx.strokeStyle = i % 2 === 0 ? '#fb923c' : '#fde047';
+          ctx.lineWidth = 2 + ratio * 5;
+        } else {
+          ctx.strokeStyle = i > proj.trail.length - 6 ? '#fef08a' : (proj.weap?.color || '#f97316');
+          ctx.lineWidth = 1.5 + ratio * 4.5;
+        }
         ctx.beginPath();
         ctx.moveTo(proj.trail[i - 1].x, proj.trail[i - 1].y);
         ctx.lineTo(proj.trail[i].x, proj.trail[i].y);
@@ -1686,18 +1654,17 @@ export function renderBattlefieldScene(canvas, state) {
 
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
-    const pg = ctx.createRadialGradient(proj.x, proj.y, 1, proj.x, proj.y, 14);
+    const pg = ctx.createRadialGradient(proj.x, proj.y, 1, proj.x, proj.y, wType === 'nuke' ? 20 : 14);
     pg.addColorStop(0, '#ffffff');
-    pg.addColorStop(0.45, proj.weap?.color || '#f97316');
+    pg.addColorStop(0.45, wType === 'laser' ? '#22d3ee' : (proj.weap?.color || '#f97316'));
     pg.addColorStop(1, 'rgba(249, 115, 22, 0)');
     ctx.fillStyle = pg;
     ctx.beginPath();
-    ctx.arc(proj.x, proj.y, 14, 0, Math.PI * 2);
+    ctx.arc(proj.x, proj.y, wType === 'nuke' ? 20 : 14, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   });
 
-  // Shockwaves & Multi-Stage Fireball Blasts
   (state.shockwaves || []).forEach(sw => {
     const alpha = Math.max(0, sw.life / (sw.maxLife || 0.42));
     ctx.save();
@@ -1719,17 +1686,26 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.globalAlpha = Math.max(0, 1 - p * 0.85);
     const eg = ctx.createRadialGradient(ex.x, ex.y, 2, ex.x, ex.y, r * 1.45);
     eg.addColorStop(0, '#ffffff');
-    eg.addColorStop(0.32, ex.isDirt ? '#a3e635' : '#fef08a');
-    eg.addColorStop(0.68, ex.isDirt ? '#4d7c0f' : '#f97316');
+    eg.addColorStop(0.32, ex.isDirt ? '#a3e635' : ex.isLaser ? '#67e8f9' : '#fef08a');
+    eg.addColorStop(0.68, ex.isDirt ? '#4d7c0f' : ex.isLaser ? '#06b6d4' : '#f97316');
     eg.addColorStop(1, 'rgba(234, 88, 12, 0)');
     ctx.fillStyle = eg;
     ctx.beginPath();
     ctx.arc(ex.x, ex.y, r * 1.45, 0, Math.PI * 2);
     ctx.fill();
+
+    if (ex.isNuke && p > 0.15) {
+      const rise = p * 85;
+      const capR = Math.max(10, ex.maxR * 0.65 * Math.sin(p * Math.PI));
+      ctx.fillStyle = 'rgba(251, 146, 60, 0.55)';
+      ctx.beginPath();
+      ctx.arc(ex.x, ex.y - rise, capR, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillRect(ex.x - capR * 0.28, ex.y - rise, capR * 0.56, rise);
+    }
     ctx.restore();
   });
 
-  // Particles (Smoke, Sparks, Debris)
   (state.particles || []).forEach(pt => {
     ctx.save();
     ctx.globalAlpha = Math.max(0, pt.life / (pt.maxLife || 1));
@@ -1740,7 +1716,6 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Floating Texts & Emotes
   (state.floatingTexts || []).forEach(ft => {
     ctx.save();
     ctx.globalAlpha = Math.max(0, ft.life / (ft.maxLife || 1.25));
@@ -1771,7 +1746,6 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Animated Rippling Molten Lava / Rising Tide
   if (typeof state.hazardY === 'number' && state.hazardY < STAGE_H) {
     ctx.save();
     const hy = state.hazardY;
@@ -1815,7 +1789,6 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
-  // Offscreen Bloom Pass
   renderBloomPass(ctx, state, t);
 
   ctx.restore();
