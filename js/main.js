@@ -2241,7 +2241,10 @@ function detonateProjectile(proj) {
         target.shieldHp -= absorbed;
         dmg -= absorbed;
       }
-      if (absorbed > 0) addFloatingText(target.x, target.y - 42, `SHIELD -${absorbed}`, '#38bdf8');
+      if (absorbed > 0) {
+        sfx.clang();
+        addFloatingText(target.x, target.y - 42, `SHIELD -${absorbed}`, '#38bdf8');
+      }
       if (dmg > 0) {
         target.hp = Math.max(0, target.hp - dmg);
         addFloatingText(target.x, target.y - 26, `-${dmg}`, '#ef4444');
@@ -2439,6 +2442,7 @@ function finishRound(winner) {
   }
 
   const isMatchOver = game.round >= game.totalRounds;
+  if (isMatchOver && winner) sfx.fanfare();
   const sorted = [...game.players].sort((a, b) => b.score - a.score);
   let earnedChest = false;
 
@@ -2804,17 +2808,34 @@ function gameLoop(now) {
     stepSimulation(dt);
     renderBattlefieldScene($('battle-canvas'), game);
   } else {
+    if (!$('title-screen')?.classList.contains('hidden')) {
+      renderTitleBackground(now);
+    }
     const mini = $('title-mini-tank');
     if (mini && primaryProfile) {
       const mctx = mini.getContext('2d');
       mctx.clearRect(0, 0, mini.width, mini.height);
-      mctx.fillStyle = '#4d7c0f';
-      mctx.fillRect(0, 41, mini.width, 13);
-      mctx.fillStyle = '#84cc16';
-      mctx.fillRect(0, 39, mini.width, 3);
-      const sweepAng = 38 + Math.sin(now * 0.0022) * 14;
-      const idleBounce = Math.abs(Math.sin(now * 0.0045)) * 0.7;
-      drawTankPreview(mctx, 55, 38, primaryProfile.color, primaryProfile.chassis, sweepAng, 1.0, primaryProfile.skin || 'standard', 0, idleBounce, (now * 0.0004) % 1);
+      const skyG = mctx.createLinearGradient(0, 0, 0, mini.height);
+      skyG.addColorStop(0, '#0284c7');
+      skyG.addColorStop(0.72, '#7dd3fc');
+      skyG.addColorStop(1, '#365314');
+      mctx.fillStyle = skyG;
+      mctx.fillRect(0, 0, mini.width, mini.height);
+
+      // Pedestal Hill
+      mctx.fillStyle = '#3f6212';
+      mctx.beginPath();
+      mctx.ellipse(mini.width / 2, mini.height + 16, 125, 44, 0, Math.PI, 0);
+      mctx.fill();
+      mctx.strokeStyle = '#a3e635';
+      mctx.lineWidth = 3;
+      mctx.beginPath();
+      mctx.ellipse(mini.width / 2, mini.height + 16, 125, 44, 0, Math.PI * 1.15, Math.PI * 1.85);
+      mctx.stroke();
+
+      const sweepAng = 34 + Math.sin(now * 0.0022) * 14;
+      const idleBounce = Math.abs(Math.sin(now * 0.0045)) * 0.8;
+      drawTankPreview(mctx, mini.width / 2, 66, primaryProfile.color, primaryProfile.chassis, sweepAng, 1.45, primaryProfile.skin || 'standard', 0, idleBounce, (now * 0.0004) % 1);
     }
   }
   requestAnimationFrame(gameLoop);
