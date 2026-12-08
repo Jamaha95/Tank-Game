@@ -1,4 +1,4 @@
-// js/renderer.js — Store-grade 2.5D tank silhouettes, additive lighting/bloom, lightning, magma cracks & custom shop icons
+// js/renderer.js — Store-grade 2.5D tank silhouettes, damage/repair states, visible upgrades, lightning & magma cracks
 import { STAGE_W, STAGE_H } from './catalogs.js';
 
 export const sfx = {
@@ -79,7 +79,6 @@ export const sfx = {
   }
 };
 
-/* ==================== PROCEDURAL MICRO-GRAIN TEXTURE ==================== */
 let grainPattern = null;
 function getGrainPattern(ctx) {
   if (grainPattern) return grainPattern;
@@ -132,7 +131,6 @@ function makeArmorGradient(ctx, color, skinId, topY, botY) {
   return g;
 }
 
-/* ==================== 9 DISTINCT STORE-GRADE 2.5D TANK SILHOUETTES ==================== */
 export function drawTankPreview(
   ctx,
   x,
@@ -154,6 +152,9 @@ export function drawTankPreview(
 
   const snowLevel = Math.max(0, Math.min(1, env.snow || 0));
   const sandLevel = Math.max(0, Math.min(1, env.sand || 0));
+  const hpRatio = typeof env.hpRatio === 'number' ? Math.max(0, Math.min(1, env.hpRatio)) : 1;
+  const armorLevel = env.armorLevel || 0;
+  const hasEngineUpgrade = Boolean(env.hasEngineUpgrade);
   const now = performance.now();
 
   // Ground contact shadow
@@ -162,7 +163,20 @@ export function drawTankPreview(
   ctx.ellipse(0, 4.5, 27, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // 1. BARREL SYSTEM (Customized per chassis)
+  // Visible Engine / Mobility Upgrade Booster Pack on Rear Hull
+  if (hasEngineUpgrade || chassisId === 'viper' || chassisId === 'valkyrie') {
+    ctx.fillStyle = '#334155';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.roundRect(-24, -12, 5, 7, 1.5);
+    ctx.fill();
+    ctx.stroke();
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(-25.5, -10.5, 1.8, 4);
+  }
+
+  // 1. BARREL SYSTEM
   ctx.save();
   const pivotY = (chassisId === 'goliath' || chassisId === 'mammoth' || chassisId === 'inferno') ? -16.5 : -14;
   ctx.translate(0, pivotY);
@@ -182,11 +196,9 @@ export function drawTankPreview(
     ctx.fill();
     ctx.stroke();
 
-    // Mantlet
     ctx.fillStyle = shadeHex(color, -25);
     ctx.fillRect(bOff, yShift - thick / 2 - 1.3, 6.5, thick + 2.6);
 
-    // Muzzle brake / Emitter
     ctx.fillStyle = skinId === 'neon' ? '#22d3ee' : skinId === 'gold' ? '#fef08a' : tipCol;
     ctx.beginPath();
     ctx.roundRect(bOff + len - 6, yShift - thick / 2 - 1.4, 6.5, thick + 2.8, 1.8);
@@ -198,7 +210,6 @@ export function drawTankPreview(
     drawGun(-3.2, 24, 5.2, shadeHex(color, 35));
     drawGun(3.2, 24, 5.2, shadeHex(color, 35));
   } else if (chassisId === 'spectre') {
-    // Split magnetic railgun with glowing cyan core
     drawGun(-2.6, 32, 3.6, '#38bdf8');
     drawGun(2.6, 32, 3.6, '#38bdf8');
     ctx.fillStyle = '#38bdf8';
@@ -213,7 +224,6 @@ export function drawTankPreview(
     drawGun(0, 24, 6, shadeHex(color, 30));
   }
 
-  // Additive Muzzle Flash when firing (recoil > 0.72)
   if (recoil > 0.72) {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -230,12 +240,11 @@ export function drawTankPreview(
   }
   ctx.restore();
 
-  // 2. TURRET & HULL SILHOUETTE (Unique per tank design)
+  // 2. TURRET & HULL SILHOUETTE
   ctx.strokeStyle = '#090d16';
   ctx.lineWidth = 1.7;
 
   if (chassisId === 'spectre') {
-    // Futuristic Angular Wedge Tank (inspired by bottom-row purple/cyan tank)
     ctx.fillStyle = makeArmorGradient(ctx, color, skinId, -22, -4);
     ctx.beginPath();
     ctx.moveTo(-22, -4);
@@ -246,7 +255,6 @@ export function drawTankPreview(
     ctx.fill();
     ctx.stroke();
 
-    // Sleek angled turret
     ctx.beginPath();
     ctx.moveTo(-11, -15);
     ctx.lineTo(-5, -23);
@@ -256,13 +264,11 @@ export function drawTankPreview(
     ctx.fill();
     ctx.stroke();
 
-    // Glowing plasma core ring
     ctx.fillStyle = '#38bdf8';
     ctx.beginPath();
     ctx.arc(-1, -10, 3.2, 0, Math.PI * 2);
     ctx.fill();
   } else if (chassisId === 'inferno') {
-    // Spiked Road-Warrior Siege Tank (inspired by bottom-right red spiked tank)
     ctx.fillStyle = makeArmorGradient(ctx, color, skinId, -23, -4);
     ctx.beginPath();
     ctx.moveTo(-22, -4);
@@ -273,13 +279,11 @@ export function drawTankPreview(
     ctx.fill();
     ctx.stroke();
 
-    // Armored turret + roof spikes
     ctx.beginPath();
     ctx.roundRect(-12, -23, 23, 10, [5, 5, 2, 2]);
     ctx.fill();
     ctx.stroke();
 
-    // Front ramming spikes + roof spikes
     ctx.fillStyle = '#f8fafc';
     ctx.beginPath();
     ctx.moveTo(22, -11); ctx.lineTo(28, -13); ctx.lineTo(23, -7);
@@ -288,7 +292,6 @@ export function drawTankPreview(
     ctx.moveTo(0, -23); ctx.lineTo(2, -28); ctx.lineTo(5, -23);
     ctx.fill();
   } else if (chassisId === 'mammoth') {
-    // Boxy Tactical Command Tank (inspired by top-second tactical tank)
     ctx.fillStyle = makeArmorGradient(ctx, color, skinId, -25, -4);
     ctx.beginPath();
     ctx.roundRect(-22, -13, 44, 9.5, 3);
@@ -300,7 +303,6 @@ export function drawTankPreview(
     ctx.fill();
     ctx.stroke();
 
-    // Tactical radar emblem badge on turret
     ctx.fillStyle = '#0f172a';
     ctx.fillRect(-10, -22, 8, 6);
     ctx.fillStyle = '#38bdf8';
@@ -308,7 +310,6 @@ export function drawTankPreview(
     ctx.arc(-6, -19, 2, 0, Math.PI * 2);
     ctx.fill();
   } else if (chassisId === 'goliath') {
-    // Heavy Fortress Juggernaut with Front Bulldozer Plow
     ctx.fillStyle = makeArmorGradient(ctx, color, skinId, -23, -4);
     ctx.beginPath();
     ctx.roundRect(-23, -13.5, 45, 10, [3, 6, 2, 2]);
@@ -320,7 +321,6 @@ export function drawTankPreview(
     ctx.fill();
     ctx.stroke();
 
-    // Front dozer blade
     ctx.fillStyle = '#475569';
     ctx.beginPath();
     ctx.moveTo(21, -12);
@@ -330,7 +330,6 @@ export function drawTankPreview(
     ctx.fill();
     ctx.stroke();
   } else if (chassisId === 'viper') {
-    // Sleek Low-Profile Recon Tank with Rear Spoiler
     ctx.fillStyle = makeArmorGradient(ctx, color, skinId, -18, -4);
     ctx.beginPath();
     ctx.moveTo(-20, -4);
@@ -346,7 +345,6 @@ export function drawTankPreview(
     ctx.fill();
     ctx.stroke();
 
-    // Rear spoiler wing
     ctx.fillStyle = shadeHex(color, 55);
     ctx.beginPath();
     ctx.moveTo(-18, -11);
@@ -357,7 +355,6 @@ export function drawTankPreview(
     ctx.fill();
     ctx.stroke();
   } else {
-    // M-26, Longbow, Crusher & Valkyrie Sloped Armor Silhouette
     const hullW = chassisId === 'crusher' ? 43 : 39;
     ctx.fillStyle = makeArmorGradient(ctx, color, skinId, -21, -4);
     ctx.beginPath();
@@ -369,7 +366,6 @@ export function drawTankPreview(
     ctx.fill();
     ctx.stroke();
 
-    // Curved Dome Turret
     ctx.beginPath();
     ctx.moveTo(-11, -12);
     ctx.quadraticCurveTo(-9, -21, 0, -21);
@@ -378,14 +374,47 @@ export function drawTankPreview(
     ctx.fill();
     ctx.stroke();
 
-    // Commander Hatch
     ctx.fillStyle = shadeHex(color, 75);
     ctx.beginPath();
     ctx.roundRect(-4.5, -23.2, 9, 2.8, 1.4);
     ctx.fill();
   }
 
-  // Camo / Neon / Specular Highlights
+  // Visible Extra Armor Plates when Upgraded in Shop
+  if (armorLevel > 0) {
+    ctx.fillStyle = '#94a3b8';
+    ctx.strokeStyle = '#0f172a';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.roundRect(-14, -10.5, 28, 4.5, 1.5);
+    ctx.fill();
+    ctx.stroke();
+    if (armorLevel >= 2) {
+      ctx.fillStyle = '#e2e8f0';
+      ctx.fillRect(-10, -9.5, 4, 2.5);
+      ctx.fillRect(6, -9.5, 4, 2.5);
+    }
+  }
+
+  // Visible Battle Damage Cracks & Scorch Marks below 65% HP (clears when repaired!)
+  if (hpRatio < 0.65) {
+    const dmgIntensity = Math.min(1, (0.65 - hpRatio) / 0.55);
+    ctx.save();
+    ctx.strokeStyle = `rgba(15, 23, 42, ${0.45 + dmgIntensity * 0.5})`;
+    ctx.lineWidth = 1.4;
+    ctx.beginPath();
+    ctx.moveTo(-10, -11);
+    ctx.lineTo(-6, -7);
+    ctx.lineTo(-9, -4.5);
+    if (hpRatio < 0.35) {
+      ctx.moveTo(8, -11);
+      ctx.lineTo(5, -7.5);
+      ctx.lineTo(10, -5);
+    }
+    ctx.stroke();
+    ctx.restore();
+  }
+
   if (skinId === 'camo') {
     ctx.fillStyle = 'rgba(18, 38, 12, 0.52)';
     ctx.beginPath();
@@ -401,7 +430,6 @@ export function drawTankPreview(
     ctx.stroke();
   }
 
-  // Snow or Sand Settled on Hull
   if (snowLevel > 0.05) {
     ctx.fillStyle = `rgba(248, 250, 252, ${0.45 + snowLevel * 0.5})`;
     ctx.fillRect(-16, -12.5, 32, 2.3);
@@ -410,7 +438,7 @@ export function drawTankPreview(
     ctx.fillRect(-16, -6.4, 32, 2.2);
   }
 
-  // 3. TREADS OR ANTI-GRAVITY THRUSTER PODS
+  // 3. TREADS OR ANTI-GRAVITY THRUSTERS
   if (chassisId === 'valkyrie') {
     const hoverPulse = 0.7 + 0.3 * Math.sin(now * 0.01);
     const glow = ctx.createLinearGradient(0, -4, 0, 8);
@@ -465,7 +493,6 @@ export function drawTankPreview(
   ctx.restore();
 }
 
-/* ==================== DETAILED WEAPON & GEAR SHOP ICONS ==================== */
 export function drawMiniIcon(canvas, color = '#ef4444', type = 'shell', itemId = '') {
   if (!canvas) return;
   const ctx = canvas.getContext('2d');
@@ -886,7 +913,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
-  // Volumetric Sun Disc & God-Ray Halo
+  // Volumetric Sun Disc & Halo
   if (typeof state.sunX === 'number') {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -1060,7 +1087,6 @@ export function renderBattlefieldScene(canvas, state) {
       }
     });
 
-    // Settled Snow Blanket
     if (state.weather === 'snow') {
       ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
       ctx.beginPath();
@@ -1076,7 +1102,6 @@ export function renderBattlefieldScene(canvas, state) {
       ctx.fill();
     }
 
-    // Top Surface Rim
     ctx.strokeStyle = state.weather === 'snow' || state.biome === 'arctic'
       ? '#ffffff'
       : state.biome === 'desert' || state.biome === 'canyon'
@@ -1092,7 +1117,6 @@ export function renderBattlefieldScene(canvas, state) {
     }
     ctx.stroke();
 
-    // Scorched Ash Crust & Subterranean Glowing Magma Cracks on Blast Craters
     (state.craters || []).forEach(cr => {
       const start = Math.max(0, cr.x - cr.r);
       const end = Math.min(STAGE_W - 1, cr.x + cr.r);
@@ -1105,7 +1129,6 @@ export function renderBattlefieldScene(canvas, state) {
       }
       ctx.stroke();
 
-      // Glowing magma fissures branching down into the earth
       const cy = terrain[Math.min(STAGE_W - 1, Math.max(0, cr.x))] || STAGE_H;
       if (cy < STAGE_H - 25) {
         ctx.save();
@@ -1209,14 +1232,13 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Store-Style Radial Aiming Protractor Gauge + Ballistic Trajectory Dots
+  // Radial Aiming Protractor Gauge + Ballistic Trajectory Dots
   const active = state.players && state.players[state.turnIdx];
   if (active && active.hp > 0 && active.type === 'human' && (!state.projectiles || state.projectiles.length === 0)) {
     const rad = (active.angle * Math.PI) / 180;
     const sc = active.scale || 1;
     const pivotY = active.y - 14 * sc;
 
-    // Curved Radial Degree/Power Protractor Arc around Active Tank
     ctx.save();
     const arcR = 46 * sc;
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
@@ -1225,14 +1247,12 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.arc(active.x, pivotY, arcR, Math.PI, 0);
     ctx.stroke();
 
-    // Active Aim Wedge Highlight
     ctx.strokeStyle = 'rgba(250, 204, 21, 0.78)';
     ctx.lineWidth = 3.5;
     ctx.beginPath();
     ctx.arc(active.x, pivotY, arcR, -rad - 0.14, -rad + 0.14);
     ctx.stroke();
 
-    // Power Fill Ring inside Protractor
     const pwrR = (18 + (active.power / 100) * 28) * sc;
     ctx.fillStyle = 'rgba(250, 204, 21, 0.10)';
     ctx.beginPath();
@@ -1242,7 +1262,6 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.fill();
     ctx.restore();
 
-    // Ballistic Prediction Dots
     const speed = (active.power / 100) * 890 * (active.pwrMult || 1);
     const bLen = (active.chassis === 'longbow' || active.chassis === 'spectre' ? 32 : 24) * sc;
     let px = active.x + Math.cos(rad) * bLen;
@@ -1264,12 +1283,7 @@ export function renderBattlefieldScene(canvas, state) {
     }
   }
 
-  // 2.5D Tanks + Weather Accumulation + Active Spotlight Ring
-  const tankEnv = {
-    snow: state.weather === 'snow' || state.biome === 'arctic' ? 0.9 : 0,
-    sand: state.biome === 'desert' || state.biome === 'canyon' ? 0.85 : 0
-  };
-
+  // 2.5D Tanks + Damage/Upgrade Visuals + HP Bar
   (state.players || []).forEach(p => {
     if (p.hp <= 0) return;
     if (active && active.idx === p.idx) {
@@ -1281,6 +1295,15 @@ export function renderBattlefieldScene(canvas, state) {
       ctx.stroke();
       ctx.restore();
     }
+
+    const hpRatio = Math.max(0, Math.min(1, p.hp / Math.max(1, p.maxHp || 100)));
+    const tankEnv = {
+      snow: state.weather === 'snow' || state.biome === 'arctic' ? 0.9 : 0,
+      sand: state.biome === 'desert' || state.biome === 'canyon' ? 0.85 : 0,
+      hpRatio,
+      armorLevel: p.armorLevel || 0,
+      hasEngineUpgrade: (p.maxFuel || 250) > 290 || (p.climb || 1.4) > 2.2
+    };
 
     ctx.save();
     ctx.translate(p.x, p.y);
@@ -1314,7 +1337,6 @@ export function renderBattlefieldScene(canvas, state) {
     }
 
     const barW = 50;
-    const hpRatio = Math.max(0, Math.min(1, p.hp / Math.max(1, p.maxHp || 100)));
     ctx.save();
     ctx.translate(p.x, p.y - 38 * (p.scale || 1));
     ctx.font = 'bold 11px sans-serif';
@@ -1337,7 +1359,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Active Falling Weather: Rain Streaks + Splash Rings, OR Snowflakes
+  // Active Weather Particles
   if (state.weather === 'rain') {
     const rainDrops = Array.isArray(state.weatherParticles) && state.weatherParticles.length > 0
       ? state.weatherParticles
@@ -1415,7 +1437,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Additive Shockwaves & Multi-Stage Fireball Blasts
+  // Shockwaves & Multi-Stage Fireball Blasts
   (state.shockwaves || []).forEach(sw => {
     const alpha = Math.max(0, sw.life / (sw.maxLife || 0.42));
     ctx.save();
@@ -1447,7 +1469,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Particles
+  // Particles (Smoke, Sparks, Debris)
   (state.particles || []).forEach(pt => {
     ctx.save();
     ctx.globalAlpha = Math.max(0, pt.life / (pt.maxLife || 1));
