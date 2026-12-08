@@ -1914,18 +1914,18 @@ function driveActiveTank(dir, broadcast = true) {
   const p = game.players[game.turnIdx];
   if (!p || p.fuel <= 0 || p.hp <= 0) return;
 
-  // Smoother multi-step hill climbing so tanks don't get stuck on ridges
   const stepPx = 5.5;
   const nx = Math.max(36, Math.min(STAGE_W - 36, p.x + dir * stepPx));
   const curY = game.terrain[Math.floor(p.x)];
   const nxtY = game.terrain[Math.floor(nx)];
-  const climbSlope = (curY - nxtY) / stepPx;
+  const weatherDrag = game.weather === 'snow' ? 1.25 : game.weather === 'rain' ? 1.15 : 1.0;
+  const climbSlope = ((curY - nxtY) / stepPx) * weatherDrag;
   const maxClimb = Math.max(2.35, (p.climb || 1.4) * 1.35);
   if (climbSlope > maxClimb) return;
 
   p.x = nx;
   p.y = nxtY;
-  p.fuel = Math.max(0, p.fuel - 1.5);
+  p.fuel = Math.max(0, p.fuel - 1.5 * weatherDrag);
   p.treadPhase = ((p.treadPhase || 0) + dir * 0.28 + 1) % 1;
   p.bounceY = Math.sin(performance.now() * 0.04) * 1.1;
   updateTankSlope(p);
@@ -1937,7 +1937,7 @@ function driveActiveTank(dir, broadcast = true) {
       vx: -dir * (18 + Math.random() * 14),
       vy: -14 - Math.random() * 12,
       life: 0.35, maxLife: 0.35,
-      color: game.biome === 'desert' ? '#fef08a' : '#a8a29e',
+      color: game.weather === 'snow' ? '#f8fafc' : (game.biome === 'desert' ? '#fef08a' : '#a8a29e'),
       size: 3.5
     });
   }
@@ -2204,7 +2204,6 @@ function detonateProjectile(proj) {
     });
   }
 
-  // Shooting a Supply Crate collects it for the shooter!
   if (owner && owner.hp > 0 && Array.isArray(game.crates)) {
     game.crates = game.crates.filter(cr => {
       if (Math.hypot(cr.x - x, (cr.y - 10) - y) <= radius + 24) {
@@ -2319,7 +2318,6 @@ function settleTanksAndAdvanceTurn() {
     checkCratePickups(p);
   });
 
-  // Gradual Sudden Death Lava starting at Turn 16 (10px rise, 12 burn damage)
   game.turnCounter = (game.turnCounter || 0) + 1;
   if (game.turnCounter >= 16) {
     game.hazardY = Math.max(STAGE_H - 220, game.hazardY - 10);
@@ -2334,7 +2332,6 @@ function settleTanksAndAdvanceTurn() {
     });
   }
 
-  // Instant Win Check AFTER fall & lava damage so dead tanks NEVER get a turn!
   const alive = game.players.filter(p => p.hp > 0 && !p.disconnected);
   if (alive.length <= 1) {
     if (net.active && net.isHost) {
@@ -2431,6 +2428,7 @@ function maybeTriggerCpuTurn() {
     let bestErr = 99999;
     const angStart = dirRight ? 25 : 105;
     const angEnd = dirRight ? 75 : 155;
+    const windMult = (game.weather === 'rain' || game.biome === 'desert') ? 1.18 : 1.0;
 
     for (let a = angStart; a <= angEnd; a += 6) {
       for (let pwr = 28; pwr <= 96; pwr += 6) {
@@ -2440,7 +2438,7 @@ function maybeTriggerCpuTurn() {
         let vx = Math.cos(rad) * spd, vy = -Math.sin(rad) * spd;
         for (let step = 0; step < 180; step++) {
           const dt = 0.03;
-          vx += game.wind * 0.45 * dt;
+          vx += game.wind * windMult * 0.45 * dt;
           vy += GRAVITY * dt;
           sx += vx * dt;
           sy += vy * dt;
@@ -2606,7 +2604,6 @@ const FIXED_DT = 1 / 60;
 function stepSimulation(dt) {
   if (!game || game.phase !== 'battle') return;
 
-  // Dead-tank turn guard: never freeze if active player died unexpectedly
   const activePl = game.players[game.turnIdx];
   if ((!activePl || activePl.hp <= 0 || activePl.disconnected) && game.projectiles.length === 0) {
     settleTanksAndAdvanceTurn();
@@ -2729,6 +2726,7 @@ function stepSimulation(dt) {
 
   if (game.projectiles.length > 0) {
     physAccum += dt;
+    const windMult = (game.weather === 'rain' || game.biome === 'desert') ? 1.18 : 1.0;
     while (physAccum >= FIXED_DT) {
       physAccum -= FIXED_DT;
       const survivors = [];
@@ -2738,7 +2736,7 @@ function stepSimulation(dt) {
         const prevVy = proj.vy;
         if (proj.portalCooldown > 0) proj.portalCooldown -= FIXED_DT;
         if (proj.weap.type !== 'laser') {
-          proj.vx += game.wind * 0.45 * FIXED_DT;
+          proj.vx += game.wind * windMult * 0.45 * FIXED_DT;
           proj.vy += GRAVITY * FIXED_DT;
         }
         proj.x += proj.vx * FIXED_DT;
