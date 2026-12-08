@@ -354,7 +354,7 @@ async function submitAuthForm() {
   }
 }
 
-/* ==================== TANK HANGAR MODAL ==================== */
+/* ==================== TANK HANGAR MODAL (LIVE 9-CHASSIS SILHOUETTES & COLOR PICKER) ==================== */
 function getHangarProfile() {
   if (hangarTargetIdx >= 0 && roster[hangarTargetIdx]) {
     return roster[hangarTargetIdx].profile;
@@ -462,6 +462,7 @@ function renderHangar() {
     });
   }
 
+  // Render all 9 uniquely sculpted Tank Silhouettes in your chosen color!
   const chList = $('hangar-chassis-list');
   if (chList) {
     chList.innerHTML = '';
@@ -470,16 +471,22 @@ function renderHangar() {
       const owned = (prof.unlockedChassis || ['m26']).includes(c.id) || (c.medalReq && medalUnlocked);
       const equipped = prof.chassis === c.id;
       const card = document.createElement('div');
-      card.className = `flex items-center justify-between gap-2 rounded-xl p-2.5 border text-[11px] ${equipped ? 'bg-emerald-950/70 border-emerald-400/70' : 'bg-slate-900/90 border-slate-700/70'}`;
+      card.className = `flex items-center justify-between gap-2.5 rounded-xl p-2 border text-[11px] ${equipped ? 'bg-emerald-950/75 border-emerald-400/75' : 'bg-slate-900/90 border-slate-700/70'}`;
       card.innerHTML = `
-        <div class="min-w-0">
-          <div class="font-black text-white">${c.name} <span class="text-[10px] font-bold text-amber-300">(HP ${c.hp} · ⚡ ${c.odName})</span></div>
-          <div class="text-[10px] font-semibold text-slate-300">${c.desc}</div>
+        <canvas width="76" height="44" class="shrink-0 rounded-lg bg-slate-950/85 border border-slate-800"></canvas>
+        <div class="min-w-0 flex-1">
+          <div class="font-black text-white truncate">${c.name} <span class="text-[10px] font-bold text-amber-300">(HP ${c.hp} · ⚡ ${c.odName})</span></div>
+          <div class="text-[10px] font-semibold text-slate-300 leading-snug">${c.desc}</div>
         </div>
         <button type="button" class="px-3 py-1.5 rounded-lg font-black text-[11px] shrink-0 cursor-pointer ${equipped ? 'bg-emerald-600 text-white' : owned ? 'bg-slate-700 hover:bg-slate-600 text-white' : c.medalReq ? 'bg-slate-800 text-slate-400' : (prof.cash >= c.cost ? 'bg-amber-500 hover:bg-amber-400 text-slate-950' : 'bg-slate-800 text-slate-500')}">
           ${equipped ? 'EQUIPPED' : owned ? 'EQUIP' : c.medalReq ? '🔒 MEDAL' : `BUY $${c.cost.toLocaleString()}`}
         </button>
       `;
+      const miniCan = card.querySelector('canvas');
+      if (miniCan) {
+        const mctx = miniCan.getContext('2d');
+        drawTankPreview(mctx, 36, 35, prof.color, c.id, 28, 1.05, prof.skin || 'standard');
+      }
       card.querySelector('button').addEventListener('click', () => {
         if (equipped) return;
         if (!owned) {
@@ -1754,7 +1761,7 @@ function beginBattleRound() {
   maybeTriggerCpuTurn();
 }
 
-/* ==================== BATTLE HUD, CRATES, EMOTES & PHYSICS ==================== */
+/* ==================== BATTLE HUD, CRATES, LAVA & PHYSICS ==================== */
 function addKillFeed(text) {
   if (!game) return;
   game.killFeed.unshift({ text, life: 5.5 });
@@ -1774,6 +1781,39 @@ function triggerEmote(playerIdx, text, broadcast = true) {
   if (broadcast && net.active) {
     netSend({ type: 'BATTLE_CMD', kind: 'emote', idx: playerIdx, text });
   }
+}
+
+function applyLavaCheck(p, dmgAmount = 14, label = '🔥 LAVA') {
+  if (!game || !p || p.hp <= 0 || p.disconnected) return false;
+  if (typeof game.hazardY !== 'number' || game.hazardY >= STAGE_H) return false;
+  if (p.y < game.hazardY - 2) return false;
+
+  const depth = p.y - game.hazardY;
+  const actualDmg = depth > 28 ? p.hp : dmgAmount;
+  p.hp = Math.max(0, p.hp - actualDmg);
+  sfx.clang();
+  addFloatingText(p.x, p.y - 34, `${label} -${Math.round(actualDmg)}`, '#fb923c');
+
+  if (game.quality !== 'low') {
+    for (let i = 0; i < 6; i++) {
+      game.particles.push({
+        x: p.x + (Math.random() - 0.5) * 24,
+        y: p.y - 2,
+        vx: (Math.random() - 0.5) * 45,
+        vy: -45 - Math.random() * 55,
+        life: 0.45,
+        maxLife: 0.45,
+        color: i % 2 === 0 ? '#fde047' : '#f97316',
+        size: 3.5
+      });
+    }
+  }
+
+  if (p.hp <= 0) {
+    addKillFeed(`🌋 ${p.name} melted into the lava!`);
+    return true;
+  }
+  return false;
 }
 
 function maybeSpawnSupplyCrate() {
@@ -1930,6 +1970,13 @@ function driveActiveTank(dir, broadcast = true) {
   p.bounceY = Math.sin(performance.now() * 0.04) * 1.1;
   updateTankSlope(p);
 
+  const diedInLava = applyLavaCheck(p, 6, '🔥 SCORCH');
+  if (diedInLava && (!net.active || net.isHost)) {
+    syncClassicHUD();
+    settleTanksAndAdvanceTurn();
+    return;
+  }
+
   if (game.quality !== 'low') {
     game.particles.push({
       x: p.x - dir * 12 * p.scale,
@@ -2057,17 +2104,17 @@ function fireCurrentWeapon(broadcast = true) {
   sfx.fire(effectiveWeap.type === 'laser');
   const rad = (p.angle * Math.PI) / 180;
   const speed = (p.power / 100) * V_MAX * p.pwrMult;
-  const bLen = (p.chassis === 'longbow' || p.chassis === 'spectre' ? 30 : 22) * p.scale;
+  const bLen = (p.chassis === 'longbow' || p.chassis === 'spectre' ? 32 : 24) * p.scale;
   const sx = p.x + Math.cos(rad) * bLen;
-  const sy = p.y - 13 * p.scale - Math.sin(rad) * bLen;
+  const sy = p.y - 14 * p.scale - Math.sin(rad) * bLen;
 
-  for (let m = 0; m < 6; m++) {
+  for (let m = 0; m < 8; m++) {
     game.particles.push({
       x: sx, y: sy,
-      vx: Math.cos(rad + (Math.random() - 0.5) * 0.6) * (90 + Math.random() * 80),
-      vy: -Math.sin(rad + (Math.random() - 0.5) * 0.6) * (90 + Math.random() * 80),
-      life: 0.22, maxLife: 0.22,
-      color: '#fef08a', size: 4
+      vx: Math.cos(rad + (Math.random() - 0.5) * 0.6) * (95 + Math.random() * 85),
+      vy: -Math.sin(rad + (Math.random() - 0.5) * 0.6) * (95 + Math.random() * 85),
+      life: 0.24, maxLife: 0.24,
+      color: '#fef08a', size: 4.2
     });
   }
   game.particles.push({
@@ -2128,6 +2175,7 @@ function applyRemoteBattleCmd(msg) {
   if (msg.kind === 'move') {
     p.x = msg.x; p.y = msg.y; p.fuel = msg.fuel;
     updateTankSlope(p);
+    applyLavaCheck(p, 6, '🔥 SCORCH');
     checkCratePickups(p);
     syncClassicHUD();
   } else if (msg.kind === 'repair') {
@@ -2182,25 +2230,27 @@ function detonateProjectile(proj) {
     game.hitStopTimer = 0.045;
   }
 
-  game.shockwaves.push({ x, y, r: 8, maxR: radius * 2.1, life: 0.42, maxLife: 0.42 });
+  game.shockwaves.push({ x, y, r: 8, maxR: radius * 2.2, life: 0.44, maxLife: 0.44 });
 
   game.explosions.push({
-    x, y, maxR: radius * 1.25, t: 0, dur: isBig ? 0.65 : 0.36,
+    x, y, maxR: radius * 1.3, t: 0, dur: isBig ? 0.68 : 0.38,
     isNuke: weap.type === 'nuke', isDirt: weap.type === 'dirt'
   });
 
-  const pCount = game.quality === 'low' ? 10 : isBig ? 36 : 18;
+  // Layered fireball sparks + tumbling rock/soil debris chunks
+  const pCount = game.quality === 'low' ? 12 : isBig ? 42 : 22;
   for (let i = 0; i < pCount; i++) {
-    const a = Math.random() * Math.PI * 2;
-    const spd = 60 + Math.random() * (isBig ? 240 : 140);
+    const a = -Math.PI * Math.random();
+    const spd = 70 + Math.random() * (isBig ? 260 : 165);
+    const isDebris = i % 3 === 0;
     game.particles.push({
       x, y,
-      vx: Math.cos(a) * spd,
-      vy: Math.sin(a) * spd - 60,
-      life: 0.45 + Math.random() * 0.45,
-      maxLife: 0.9,
-      color: weap.type === 'dirt' ? '#65a30d' : (i % 2 === 0 ? '#f97316' : '#fef08a'),
-      size: isBig ? 5 : 3.5
+      vx: Math.cos(a) * spd + (Math.random() - 0.5) * 60,
+      vy: Math.sin(a) * spd - 45,
+      life: isDebris ? (0.75 + Math.random() * 0.4) : (0.45 + Math.random() * 0.4),
+      maxLife: 1.15,
+      color: isDebris ? '#44403c' : (weap.type === 'dirt' ? '#84cc16' : (i % 2 === 0 ? '#f97316' : '#fef08a')),
+      size: isDebris ? (isBig ? 5.5 : 4) : (isBig ? 5 : 3.5)
     });
   }
 
@@ -2320,14 +2370,13 @@ function settleTanksAndAdvanceTurn() {
 
   game.turnCounter = (game.turnCounter || 0) + 1;
   if (game.turnCounter >= 16) {
-    game.hazardY = Math.max(STAGE_H - 220, game.hazardY - 10);
+    game.hazardY = Math.max(STAGE_H - 240, game.hazardY - 12);
     if (game.turnCounter === 16) {
       addKillFeed('🌋 SUDDEN DEATH! Molten lava rising slowly!');
     }
     game.players.forEach(pl => {
-      if (pl.hp > 0 && pl.y >= game.hazardY - 4) {
-        pl.hp = Math.max(0, pl.hp - 12);
-        addFloatingText(pl.x, pl.y - 32, '🔥 LAVA -12', '#f97316');
+      if (pl.hp > 0 && !pl.disconnected) {
+        applyLavaCheck(pl, 18, '🔥 LAVA');
       }
     });
   }
