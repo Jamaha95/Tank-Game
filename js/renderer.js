@@ -1,4 +1,4 @@
-// js/renderer.js — Stage 3 Environment Effects: Forest mist/leaves, Volcano ash/embers, Arctic blizzards & Desert sandstorms
+// js/renderer.js — Stage 4 Tank Animations & Visuals: 9 distinct chassis, suspension/treads, damage/fire, wrecks & bloom
 import { STAGE_W, STAGE_H } from './catalogs.js';
 
 export const sfx = {
@@ -213,6 +213,7 @@ function makeArmorGradient(ctx, color, skinId, topY, botY) {
   return g;
 }
 
+/* ==================== STAGE 4 TANK RENDERER (ANIMATIONS, UPGRADES & DAMAGE) ==================== */
 export function drawTankPreview(
   ctx,
   x,
@@ -237,13 +238,17 @@ export function drawTankPreview(
   const hpRatio = typeof env.hpRatio === 'number' ? Math.max(0, Math.min(1, env.hpRatio)) : 1;
   const armorLevel = env.armorLevel || 0;
   const hasEngineUpgrade = Boolean(env.hasEngineUpgrade);
+  const isActiveTurn = Boolean(env.isActive);
   const now = performance.now();
+  const t = now * 0.001;
 
+  // Ground contact shadow
   ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
   ctx.beginPath();
   ctx.ellipse(0, 4.5, 27, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  // Visible Engine / Mobility Upgrade Booster Pack on Rear Hull
   if (hasEngineUpgrade || chassisId === 'viper' || chassisId === 'valkyrie') {
     ctx.fillStyle = '#334155';
     ctx.strokeStyle = '#090d16';
@@ -252,14 +257,20 @@ export function drawTankPreview(
     ctx.roundRect(-24, -12, 5, 7, 1.5);
     ctx.fill();
     ctx.stroke();
-    ctx.fillStyle = '#38bdf8';
-    ctx.fillRect(-25.5, -10.5, 1.8, 4);
+    const flamePulse = isActiveTurn ? (0.75 + 0.25 * Math.sin(t * 24)) : 0.45;
+    ctx.fillStyle = `rgba(56, 189, 248, ${flamePulse})`;
+    ctx.fillRect(-26 - (isActiveTurn ? 2 : 0), -10.5, isActiveTurn ? 3.5 : 1.8, 4);
   }
 
+  // Subtle idle turret breathing/sway on active tank
+  const idleSway = isActiveTurn && recoil === 0 ? Math.sin(t * 3.2) * 0.8 : 0;
+  const effectiveAngle = angleDeg + idleSway;
+
+  // 1. BARREL SYSTEM
   ctx.save();
   const pivotY = (chassisId === 'goliath' || chassisId === 'mammoth' || chassisId === 'inferno') ? -16.5 : -14;
   ctx.translate(0, pivotY);
-  ctx.rotate((-angleDeg * Math.PI) / 180);
+  ctx.rotate((-effectiveAngle * Math.PI) / 180);
   const bOff = -recoil * 6;
 
   const drawGun = (yShift, len, thick, tipCol) => {
@@ -319,6 +330,7 @@ export function drawTankPreview(
   }
   ctx.restore();
 
+  // 2. TURRET & HULL SILHOUETTE
   ctx.strokeStyle = '#090d16';
   ctx.lineWidth = 1.7;
 
@@ -458,6 +470,7 @@ export function drawTankPreview(
     ctx.fill();
   }
 
+  // Visible Extra Armor Plates when Upgraded in Shop
   if (armorLevel > 0) {
     ctx.fillStyle = '#94a3b8';
     ctx.strokeStyle = '#0f172a';
@@ -473,21 +486,35 @@ export function drawTankPreview(
     }
   }
 
+  // Visible Battle Damage Cracks & Hull Fire below 65% HP (clears on repair!)
   if (hpRatio < 0.65) {
     const dmgIntensity = Math.min(1, (0.65 - hpRatio) / 0.55);
     ctx.save();
-    ctx.strokeStyle = `rgba(15, 23, 42, ${0.45 + dmgIntensity * 0.5})`;
-    ctx.lineWidth = 1.4;
+    ctx.strokeStyle = `rgba(15, 23, 42, ${0.5 + dmgIntensity * 0.48})`;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.moveTo(-10, -11);
-    ctx.lineTo(-6, -7);
+    ctx.moveTo(-11, -11.5);
+    ctx.lineTo(-6, -7.5);
     ctx.lineTo(-9, -4.5);
     if (hpRatio < 0.35) {
-      ctx.moveTo(8, -11);
+      ctx.moveTo(8, -11.5);
       ctx.lineTo(5, -7.5);
       ctx.lineTo(10, -5);
     }
     ctx.stroke();
+
+    // Hull fire flickering at critical HP (< 22%)
+    if (hpRatio < 0.22) {
+      ctx.globalCompositeOperation = 'lighter';
+      const flick = 0.7 + 0.3 * Math.sin(t * 19);
+      ctx.fillStyle = `rgba(249, 115, 22, ${flick})`;
+      ctx.beginPath();
+      ctx.moveTo(-6, -11);
+      ctx.lineTo(-2, -19 - Math.sin(t * 15) * 3);
+      ctx.lineTo(3, -11);
+      ctx.closePath();
+      ctx.fill();
+    }
     ctx.restore();
   }
 
@@ -514,6 +541,7 @@ export function drawTankPreview(
     ctx.fillRect(-16, -6.4, 32, 2.2);
   }
 
+  // 3. TREADS OR ANTI-GRAVITY THRUSTERS
   if (chassisId === 'valkyrie') {
     const hoverPulse = 0.7 + 0.3 * Math.sin(now * 0.01);
     const glow = ctx.createLinearGradient(0, -4, 0, 8);
@@ -546,16 +574,20 @@ export function drawTankPreview(
 
     const wheelCount = isHeavy ? 6 : 5;
     const span = trW - 12;
+    const wheelSpin = treadPhase * Math.PI * 2;
     for (let i = 0; i < wheelCount; i++) {
       const wx = -span / 2 + (span / (wheelCount - 1)) * i;
       ctx.fillStyle = chassisId === 'spectre' ? '#38bdf8' : '#94a3b8';
       ctx.beginPath();
       ctx.arc(wx, 0.2, 2.4, 0, Math.PI * 2);
       ctx.fill();
-      ctx.fillStyle = '#0f172a';
+      // Rotating hub spoke indicator
+      ctx.strokeStyle = '#0f172a';
+      ctx.lineWidth = 1;
       ctx.beginPath();
-      ctx.arc(wx, 0.2, 0.9, 0, Math.PI * 2);
-      ctx.fill();
+      ctx.moveTo(wx - Math.cos(wheelSpin) * 1.8, 0.2 - Math.sin(wheelSpin) * 1.8);
+      ctx.lineTo(wx + Math.cos(wheelSpin) * 1.8, 0.2 + Math.sin(wheelSpin) * 1.8);
+      ctx.stroke();
     }
 
     const shift = ((treadPhase % 1 + 1) % 1) * 6;
@@ -564,6 +596,51 @@ export function drawTankPreview(
       ctx.fillRect(cx - 1, -4.8, 2.2, 1.5);
     }
   }
+
+  ctx.restore();
+}
+
+/* ==================== DESTROYED TANK WRECK RENDERER ==================== */
+function drawTankWreck(ctx, p, t) {
+  if (!ctx || !p) return;
+  const sc = p.scale || 1;
+  ctx.save();
+  ctx.translate(p.x, p.y);
+  ctx.rotate(p.slopeRad || 0);
+  ctx.scale(sc, sc);
+
+  // Charred hull shell
+  ctx.fillStyle = '#1e293b';
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 1.6;
+  ctx.beginPath();
+  ctx.roundRect(-19, -10, 38, 7.5, [3, 3, 1, 1]);
+  ctx.fill();
+  ctx.stroke();
+
+  // Broken track assembly
+  ctx.fillStyle = '#090d16';
+  ctx.beginPath();
+  ctx.roundRect(-20, -3.5, 40, 6.5, 3);
+  ctx.fill();
+
+  // Tilted / blown turret beside hull
+  ctx.save();
+  ctx.translate(-8, -11);
+  ctx.rotate(-0.35);
+  ctx.fillStyle = '#334155';
+  ctx.beginPath();
+  ctx.roundRect(-8, -5, 16, 6, 2);
+  ctx.fill();
+  ctx.stroke();
+  ctx.restore();
+
+  // Smoldering ember on wreck
+  const glow = 0.4 + 0.35 * Math.sin(t * 8 + p.idx);
+  ctx.fillStyle = `rgba(249, 115, 22, ${glow})`;
+  ctx.beginPath();
+  ctx.arc(3, -10, 3.2, 0, Math.PI * 2);
+  ctx.fill();
 
   ctx.restore();
 }
@@ -893,12 +970,10 @@ function drawBiomeFoliage(ctx, biome, x, y, sc, wind = 0, t = 0) {
   ctx.restore();
 }
 
-/* ==================== STAGE 3 BIOME ATMOSPHERE & WEATHER OVERLAYS ==================== */
 function renderBiomeAtmosphere(ctx, state, t, wind) {
   if (!ctx || !state || state.quality === 'low') return;
 
   if (state.biome === 'forest' || state.biome === 'mountains') {
-    // Drifting forest fog & falling leaves
     const fog = ctx.createLinearGradient(0, STAGE_H * 0.52, 0, STAGE_H);
     fog.addColorStop(0, 'rgba(187, 247, 208, 0)');
     fog.addColorStop(1, 'rgba(187, 247, 208, 0.14)');
@@ -920,7 +995,6 @@ function renderBiomeAtmosphere(ctx, state, t, wind) {
     }
     ctx.restore();
   } else if (state.biome === 'volcano') {
-    // Rising volcanic embers, ash & warm heat shimmer
     ctx.save();
     const heat = ctx.createLinearGradient(0, STAGE_H * 0.55, 0, STAGE_H);
     heat.addColorStop(0, 'rgba(249, 115, 22, 0)');
@@ -939,14 +1013,12 @@ function renderBiomeAtmosphere(ctx, state, t, wind) {
     }
     ctx.restore();
   } else if (state.biome === 'arctic') {
-    // Cold glacial mist & blizzard wind gusts
     const frost = ctx.createLinearGradient(0, STAGE_H * 0.55, 0, STAGE_H);
     frost.addColorStop(0, 'rgba(224, 242, 254, 0)');
     frost.addColorStop(1, 'rgba(224, 242, 254, 0.18)');
     ctx.fillStyle = frost;
     ctx.fillRect(0, STAGE_H * 0.55, STAGE_W, STAGE_H * 0.45);
   } else if (state.biome === 'desert' || state.biome === 'canyon') {
-    // Blowing desert sand & dust motes
     ctx.save();
     for (let i = 0; i < 18; i++) {
       const dx = (((i * 179 + t * (45 + wind * 1.6)) % STAGE_W) + STAGE_W) % STAGE_W;
@@ -1464,10 +1536,16 @@ export function renderBattlefieldScene(canvas, state) {
     }
   }
 
-  // 2.5D Tanks + Damage/Upgrade Visuals + HP Bar
+  // 2.5D Tanks, Destroyed Tank Wrecks, Damage/Upgrade Visuals & HP Bar
   (state.players || []).forEach(p => {
-    if (p.hp <= 0) return;
-    if (active && active.idx === p.idx) {
+    if (p.hp <= 0) {
+      if (!p.disconnected && typeof p.x === 'number' && typeof p.y === 'number') {
+        drawTankWreck(ctx, p, t);
+      }
+      return;
+    }
+    const isThisTurn = Boolean(active && active.idx === p.idx);
+    if (isThisTurn) {
       ctx.save();
       ctx.strokeStyle = 'rgba(250, 204, 21, 0.85)';
       ctx.lineWidth = 2.4;
@@ -1483,7 +1561,8 @@ export function renderBattlefieldScene(canvas, state) {
       sand: state.biome === 'desert' || state.biome === 'canyon' ? 0.85 : 0,
       hpRatio,
       armorLevel: p.armorLevel || 0,
-      hasEngineUpgrade: (p.maxFuel || 250) > 290 || (p.climb || 1.4) > 2.2
+      hasEngineUpgrade: (p.maxFuel || 250) > 290 || (p.climb || 1.4) > 2.2,
+      isActive: isThisTurn
     };
 
     ctx.save();
@@ -1540,7 +1619,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Active Weather Particles (Rain Streaks + Splash Rings, OR Snowflakes)
+  // Active Weather Particles
   if (state.weather === 'rain') {
     const rainDrops = Array.isArray(state.weatherParticles) && state.weatherParticles.length > 0
       ? state.weatherParticles
