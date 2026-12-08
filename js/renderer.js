@@ -1,4 +1,4 @@
-// js/renderer.js — Web Audio synthesizer, custom shop icons, dynamic weather, and 2.5D shaded tank/battlefield rendering
+// js/renderer.js — Store-grade 2.5D tank silhouettes, additive lighting/bloom, lightning, magma cracks & custom shop icons
 import { STAGE_W, STAGE_H } from './catalogs.js';
 
 export const sfx = {
@@ -79,7 +79,7 @@ export const sfx = {
   }
 };
 
-/* ==================== PROCEDURAL GRAIN PATTERN ==================== */
+/* ==================== PROCEDURAL MICRO-GRAIN TEXTURE ==================== */
 let grainPattern = null;
 function getGrainPattern(ctx) {
   if (grainPattern) return grainPattern;
@@ -94,7 +94,7 @@ function getGrainPattern(ctx) {
       img.data[i] = v;
       img.data[i + 1] = v;
       img.data[i + 2] = v;
-      img.data[i + 3] = 14;
+      img.data[i + 3] = 15;
     }
     octx.putImageData(img, 0, 0);
     grainPattern = ctx.createPattern(off, 'repeat');
@@ -117,7 +117,7 @@ function makeArmorGradient(ctx, color, skinId, topY, botY) {
   const g = ctx.createLinearGradient(0, topY, 0, botY);
   if (skinId === 'gold') {
     g.addColorStop(0, '#fef9c3');
-    g.addColorStop(0.36, '#facc15');
+    g.addColorStop(0.35, '#facc15');
     g.addColorStop(0.75, '#ca8a04');
     g.addColorStop(1, '#713f12');
   } else if (skinId === 'neon') {
@@ -125,14 +125,14 @@ function makeArmorGradient(ctx, color, skinId, topY, botY) {
     g.addColorStop(0.5, '#0f172a');
     g.addColorStop(1, '#020617');
   } else {
-    g.addColorStop(0, shadeHex(color, 68));
-    g.addColorStop(0.42, color);
-    g.addColorStop(1, shadeHex(color, -72));
+    g.addColorStop(0, shadeHex(color, 72));
+    g.addColorStop(0.4, color);
+    g.addColorStop(1, shadeHex(color, -75));
   }
   return g;
 }
 
-/* ==================== SCULPTED 2.5D TANK RENDERER ==================== */
+/* ==================== 9 DISTINCT STORE-GRADE 2.5D TANK SILHOUETTES ==================== */
 export function drawTankPreview(
   ctx,
   x,
@@ -152,144 +152,283 @@ export function drawTankPreview(
   ctx.translate(x, y - bounceY);
   ctx.scale(scale, scale);
 
-  const isHover = chassisId === 'valkyrie';
-  const isHeavy = chassisId === 'goliath' || chassisId === 'mammoth' || chassisId === 'inferno';
-  const isScout = chassisId === 'viper';
-  const isDual = chassisId === 'crusher';
-  const isSniper = chassisId === 'longbow' || chassisId === 'spectre';
   const snowLevel = Math.max(0, Math.min(1, env.snow || 0));
   const sandLevel = Math.max(0, Math.min(1, env.sand || 0));
+  const now = performance.now();
 
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.52)';
+  // Ground contact shadow
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
   ctx.beginPath();
-  ctx.ellipse(0, 4.5, isHeavy ? 29 : 25, 5.8, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 4.5, 27, 6, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Turret Barrel(s)
+  // 1. BARREL SYSTEM (Customized per chassis)
   ctx.save();
-  ctx.translate(0, isHeavy ? -15.5 : -13.5);
+  const pivotY = (chassisId === 'goliath' || chassisId === 'mammoth' || chassisId === 'inferno') ? -16.5 : -14;
+  ctx.translate(0, pivotY);
   ctx.rotate((-angleDeg * Math.PI) / 180);
-  const bOff = -recoil * 5.5;
-  const barrelLen = isSniper ? 31 : isHeavy ? 26 : 22.5;
-  const barrelH = isHeavy ? 7.2 : 5.6;
+  const bOff = -recoil * 6;
 
-  const drawBarrel = (yShift) => {
-    const bGrad = ctx.createLinearGradient(0, yShift - barrelH / 2, 0, yShift + barrelH / 2);
-    bGrad.addColorStop(0, '#cbd5e1');
-    bGrad.addColorStop(0.4, '#1e293b');
-    bGrad.addColorStop(1, '#020617');
-    ctx.fillStyle = bGrad;
+  const drawGun = (yShift, len, thick, tipCol) => {
+    const bg = ctx.createLinearGradient(0, yShift - thick / 2, 0, yShift + thick / 2);
+    bg.addColorStop(0, '#e2e8f0');
+    bg.addColorStop(0.4, '#334155');
+    bg.addColorStop(1, '#020617');
+    ctx.fillStyle = bg;
     ctx.strokeStyle = '#090d16';
     ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(bOff, yShift - barrelH / 2, barrelLen, barrelH, 2.5);
+    ctx.roundRect(bOff, yShift - thick / 2, len, thick, 2.5);
     ctx.fill();
     ctx.stroke();
 
-    ctx.fillStyle = shadeHex(color, -20);
-    ctx.fillRect(bOff, yShift - barrelH / 2 - 1.2, 6, barrelH + 2.4);
+    // Mantlet
+    ctx.fillStyle = shadeHex(color, -25);
+    ctx.fillRect(bOff, yShift - thick / 2 - 1.3, 6.5, thick + 2.6);
 
-    ctx.fillStyle = skinId === 'neon' ? '#22d3ee' : skinId === 'gold' ? '#fef08a' : shadeHex(color, 30);
+    // Muzzle brake / Emitter
+    ctx.fillStyle = skinId === 'neon' ? '#22d3ee' : skinId === 'gold' ? '#fef08a' : tipCol;
     ctx.beginPath();
-    ctx.roundRect(bOff + barrelLen - 5.5, yShift - barrelH / 2 - 1.3, 6, barrelH + 2.6, 1.5);
+    ctx.roundRect(bOff + len - 6, yShift - thick / 2 - 1.4, 6.5, thick + 2.8, 1.8);
     ctx.fill();
     ctx.stroke();
   };
 
-  if (isDual) {
-    drawBarrel(-2.8);
-    drawBarrel(2.8);
+  if (chassisId === 'crusher') {
+    drawGun(-3.2, 24, 5.2, shadeHex(color, 35));
+    drawGun(3.2, 24, 5.2, shadeHex(color, 35));
+  } else if (chassisId === 'spectre') {
+    // Split magnetic railgun with glowing cyan core
+    drawGun(-2.6, 32, 3.6, '#38bdf8');
+    drawGun(2.6, 32, 3.6, '#38bdf8');
+    ctx.fillStyle = '#38bdf8';
+    ctx.fillRect(bOff + 4, -1, 25, 2);
+  } else if (chassisId === 'longbow') {
+    drawGun(0, 33, 5.4, '#facc15');
+  } else if (chassisId === 'mammoth' || chassisId === 'inferno') {
+    drawGun(0, 26, 8.2, '#f97316');
+  } else if (chassisId === 'viper') {
+    drawGun(0, 20, 4.8, '#4ade80');
   } else {
-    drawBarrel(0);
+    drawGun(0, 24, 6, shadeHex(color, 30));
+  }
+
+  // Additive Muzzle Flash when firing (recoil > 0.72)
+  if (recoil > 0.72) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const fLen = chassisId === 'spectre' ? 32 : 24;
+    const fg = ctx.createRadialGradient(fLen, 0, 2, fLen + 10, 0, 22);
+    fg.addColorStop(0, '#ffffff');
+    fg.addColorStop(0.4, chassisId === 'spectre' ? '#38bdf8' : '#fde047');
+    fg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+    ctx.fillStyle = fg;
+    ctx.beginPath();
+    ctx.arc(fLen + 6, 0, 22, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
   }
   ctx.restore();
 
-  // Curved 2.5D Turret Dome
-  const turW = isHeavy ? 23 : isScout ? 17 : 20;
-  const turH = isHeavy ? 11.5 : 9.8;
-  const turY = isHeavy ? -23 : -20.5;
-  ctx.fillStyle = makeArmorGradient(ctx, color, skinId, turY, turY + turH);
+  // 2. TURRET & HULL SILHOUETTE (Unique per tank design)
   ctx.strokeStyle = '#090d16';
   ctx.lineWidth = 1.7;
-  ctx.beginPath();
-  ctx.moveTo(-turW * 0.5, turY + turH);
-  ctx.quadraticCurveTo(-turW * 0.45, turY, 0, turY);
-  ctx.quadraticCurveTo(turW * 0.45, turY, turW * 0.5, turY + turH);
-  ctx.closePath();
-  ctx.fill();
-  ctx.stroke();
 
-  ctx.fillStyle = shadeHex(color, 78);
-  ctx.beginPath();
-  ctx.roundRect(-4.5, turY - 2.3, 9, 2.8, 1.4);
-  ctx.fill();
-
-  if (snowLevel > 0.05) {
-    ctx.fillStyle = `rgba(248, 250, 252, ${0.45 + snowLevel * 0.5})`;
+  if (chassisId === 'spectre') {
+    // Futuristic Angular Wedge Tank (inspired by bottom-row purple/cyan tank)
+    ctx.fillStyle = makeArmorGradient(ctx, color, skinId, -22, -4);
     ctx.beginPath();
-    ctx.ellipse(0, turY + 1.2, turW * 0.36, 2.3, 0, Math.PI, 0);
+    ctx.moveTo(-22, -4);
+    ctx.lineTo(-10, -16);
+    ctx.lineTo(12, -16);
+    ctx.lineTo(23, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Sleek angled turret
+    ctx.beginPath();
+    ctx.moveTo(-11, -15);
+    ctx.lineTo(-5, -23);
+    ctx.lineTo(8, -23);
+    ctx.lineTo(12, -15);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Glowing plasma core ring
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(-1, -10, 3.2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (chassisId === 'inferno') {
+    // Spiked Road-Warrior Siege Tank (inspired by bottom-right red spiked tank)
+    ctx.fillStyle = makeArmorGradient(ctx, color, skinId, -23, -4);
+    ctx.beginPath();
+    ctx.moveTo(-22, -4);
+    ctx.lineTo(-19, -14);
+    ctx.lineTo(18, -14);
+    ctx.lineTo(24, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Armored turret + roof spikes
+    ctx.beginPath();
+    ctx.roundRect(-12, -23, 23, 10, [5, 5, 2, 2]);
+    ctx.fill();
+    ctx.stroke();
+
+    // Front ramming spikes + roof spikes
+    ctx.fillStyle = '#f8fafc';
+    ctx.beginPath();
+    ctx.moveTo(22, -11); ctx.lineTo(28, -13); ctx.lineTo(23, -7);
+    ctx.moveTo(23, -6); ctx.lineTo(29, -6); ctx.lineTo(23, -3);
+    ctx.moveTo(-8, -23); ctx.lineTo(-6, -28); ctx.lineTo(-3, -23);
+    ctx.moveTo(0, -23); ctx.lineTo(2, -28); ctx.lineTo(5, -23);
+    ctx.fill();
+  } else if (chassisId === 'mammoth') {
+    // Boxy Tactical Command Tank (inspired by top-second tactical tank)
+    ctx.fillStyle = makeArmorGradient(ctx, color, skinId, -25, -4);
+    ctx.beginPath();
+    ctx.roundRect(-22, -13, 44, 9.5, 3);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.roundRect(-14, -25, 26, 12.5, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Tactical radar emblem badge on turret
+    ctx.fillStyle = '#0f172a';
+    ctx.fillRect(-10, -22, 8, 6);
+    ctx.fillStyle = '#38bdf8';
+    ctx.beginPath();
+    ctx.arc(-6, -19, 2, 0, Math.PI * 2);
+    ctx.fill();
+  } else if (chassisId === 'goliath') {
+    // Heavy Fortress Juggernaut with Front Bulldozer Plow
+    ctx.fillStyle = makeArmorGradient(ctx, color, skinId, -23, -4);
+    ctx.beginPath();
+    ctx.roundRect(-23, -13.5, 45, 10, [3, 6, 2, 2]);
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.roundRect(-13, -23, 25, 10, [6, 6, 2, 2]);
+    ctx.fill();
+    ctx.stroke();
+
+    // Front dozer blade
+    ctx.fillStyle = '#475569';
+    ctx.beginPath();
+    ctx.moveTo(21, -12);
+    ctx.quadraticCurveTo(27, -7, 22, -2);
+    ctx.lineTo(19, -2);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else if (chassisId === 'viper') {
+    // Sleek Low-Profile Recon Tank with Rear Spoiler
+    ctx.fillStyle = makeArmorGradient(ctx, color, skinId, -18, -4);
+    ctx.beginPath();
+    ctx.moveTo(-20, -4);
+    ctx.lineTo(-16, -11);
+    ctx.lineTo(17, -11);
+    ctx.lineTo(21, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    ctx.beginPath();
+    ctx.ellipse(0, -13, 9, 5, 0, Math.PI, 0);
+    ctx.fill();
+    ctx.stroke();
+
+    // Rear spoiler wing
+    ctx.fillStyle = shadeHex(color, 55);
+    ctx.beginPath();
+    ctx.moveTo(-18, -11);
+    ctx.lineTo(-23, -17);
+    ctx.lineTo(-15, -17);
+    ctx.lineTo(-13, -11);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+  } else {
+    // M-26, Longbow, Crusher & Valkyrie Sloped Armor Silhouette
+    const hullW = chassisId === 'crusher' ? 43 : 39;
+    ctx.fillStyle = makeArmorGradient(ctx, color, skinId, -21, -4);
+    ctx.beginPath();
+    ctx.moveTo(-hullW * 0.5, -4);
+    ctx.lineTo(-hullW * 0.42, -12);
+    ctx.lineTo(hullW * 0.42, -12);
+    ctx.lineTo(hullW * 0.5, -4);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Curved Dome Turret
+    ctx.beginPath();
+    ctx.moveTo(-11, -12);
+    ctx.quadraticCurveTo(-9, -21, 0, -21);
+    ctx.quadraticCurveTo(9, -21, 11, -12);
+    ctx.closePath();
+    ctx.fill();
+    ctx.stroke();
+
+    // Commander Hatch
+    ctx.fillStyle = shadeHex(color, 75);
+    ctx.beginPath();
+    ctx.roundRect(-4.5, -23.2, 9, 2.8, 1.4);
     ctx.fill();
   }
 
-  // Sculpted 2.5D Hull Body
-  const hullW = isHeavy ? 44 : isScout ? 36 : 40;
-  const hullY = isHeavy ? -12.5 : -11.5;
-  const hullH = isHeavy ? 9.5 : 8.5;
-  ctx.fillStyle = makeArmorGradient(ctx, color, skinId, hullY, hullY + hullH);
-  ctx.strokeStyle = '#090d16';
-  ctx.lineWidth = 1.7;
-  ctx.beginPath();
-  ctx.roundRect(-hullW * 0.5, hullY, hullW, hullH, [4, 4, 2, 2]);
-  ctx.fill();
-  ctx.stroke();
-
+  // Camo / Neon / Specular Highlights
   if (skinId === 'camo') {
     ctx.fillStyle = 'rgba(18, 38, 12, 0.52)';
     ctx.beginPath();
-    ctx.ellipse(-7, hullY + 4, 5.5, 2.5, 0.2, 0, Math.PI * 2);
-    ctx.ellipse(6, hullY + 4.5, 6.5, 2.2, -0.2, 0, Math.PI * 2);
+    ctx.ellipse(-7, -8, 5.5, 2.5, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(6, -7.5, 6.5, 2.2, -0.2, 0, Math.PI * 2);
     ctx.fill();
   } else if (skinId === 'neon') {
     ctx.strokeStyle = '#22d3ee';
     ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.moveTo(-hullW * 0.4, hullY + 4);
-    ctx.lineTo(hullW * 0.4, hullY + 4);
-    ctx.stroke();
-  } else {
-    ctx.strokeStyle = 'rgba(255, 255, 255, 0.48)';
-    ctx.lineWidth = 1.1;
-    ctx.beginPath();
-    ctx.moveTo(-hullW * 0.42, hullY + 1.6);
-    ctx.lineTo(hullW * 0.42, hullY + 1.6);
+    ctx.moveTo(-15, -8);
+    ctx.lineTo(15, -8);
     ctx.stroke();
   }
 
+  // Snow or Sand Settled on Hull
   if (snowLevel > 0.05) {
-    ctx.fillStyle = `rgba(248, 250, 252, ${0.4 + snowLevel * 0.55})`;
-    ctx.fillRect(-hullW * 0.44, hullY - 0.5, hullW * 0.88, 2.4);
+    ctx.fillStyle = `rgba(248, 250, 252, ${0.45 + snowLevel * 0.5})`;
+    ctx.fillRect(-16, -12.5, 32, 2.3);
   } else if (sandLevel > 0.05) {
     ctx.fillStyle = `rgba(253, 224, 71, ${0.25 + sandLevel * 0.35})`;
-    ctx.fillRect(-hullW * 0.44, hullY + hullH - 2.6, hullW * 0.88, 2.4);
+    ctx.fillRect(-16, -6.4, 32, 2.2);
   }
 
-  if (isHover) {
-    const glow = ctx.createLinearGradient(0, -4, 0, 7);
-    glow.addColorStop(0, '#38bdf8');
-    glow.addColorStop(0.55, 'rgba(56, 189, 248, 0.55)');
+  // 3. TREADS OR ANTI-GRAVITY THRUSTER PODS
+  if (chassisId === 'valkyrie') {
+    const hoverPulse = 0.7 + 0.3 * Math.sin(now * 0.01);
+    const glow = ctx.createLinearGradient(0, -4, 0, 8);
+    glow.addColorStop(0, `rgba(56, 189, 248, ${hoverPulse})`);
     glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
     ctx.fillStyle = glow;
-    ctx.fillRect(-19, -2, 38, 9);
+    ctx.fillRect(-19, -2, 38, 10);
 
     ctx.fillStyle = '#0f172a';
     ctx.strokeStyle = '#38bdf8';
-    ctx.lineWidth = 1.4;
+    ctx.lineWidth = 1.5;
     ctx.beginPath();
-    ctx.roundRect(-21, -4.5, 42, 5.2, 3);
+    ctx.roundRect(-21, -4.5, 42, 5.5, 3);
     ctx.fill();
     ctx.stroke();
   } else {
-    const trW = isHeavy ? 46 : isScout ? 38 : 42;
+    const isHeavy = chassisId === 'goliath' || chassisId === 'mammoth' || chassisId === 'inferno' || chassisId === 'crusher';
+    const trW = isHeavy ? 46 : chassisId === 'viper' ? 38 : 42;
     const trGrad = ctx.createLinearGradient(0, -4.5, 0, 4.5);
     trGrad.addColorStop(0, '#475569');
     trGrad.addColorStop(0.5, '#1e293b');
@@ -298,7 +437,7 @@ export function drawTankPreview(
     ctx.strokeStyle = '#090d16';
     ctx.lineWidth = 1.7;
     ctx.beginPath();
-    ctx.roundRect(-trW / 2, -4.2, trW, 8.6, 4.3);
+    ctx.roundRect(-trW / 2, -4.2, trW, 8.8, 4.4);
     ctx.fill();
     ctx.stroke();
 
@@ -306,7 +445,7 @@ export function drawTankPreview(
     const span = trW - 12;
     for (let i = 0; i < wheelCount; i++) {
       const wx = -span / 2 + (span / (wheelCount - 1)) * i;
-      ctx.fillStyle = '#94a3b8';
+      ctx.fillStyle = chassisId === 'spectre' ? '#38bdf8' : '#94a3b8';
       ctx.beginPath();
       ctx.arc(wx, 0.2, 2.4, 0, Math.PI * 2);
       ctx.fill();
@@ -490,7 +629,6 @@ export function drawMiniIcon(canvas, color = '#ef4444', type = 'shell', itemId =
     ctx.fill();
     ctx.stroke();
   } else {
-    // Finned Artillery Shell / Missile
     ctx.rotate(-0.45);
     ctx.fillStyle = color === '#334155' ? '#94a3b8' : color;
     ctx.strokeStyle = '#f8fafc';
@@ -499,7 +637,6 @@ export function drawMiniIcon(canvas, color = '#ef4444', type = 'shell', itemId =
     ctx.roundRect(-6.5, -2.8, 12.5, 5.6, [2, 4, 4, 2]);
     ctx.fill();
     ctx.stroke();
-    // Tail fins
     ctx.fillStyle = '#e2e8f0';
     ctx.beginPath();
     ctx.moveTo(-6.5, -2.5); ctx.lineTo(-8.5, -5); ctx.lineTo(-4.5, -2.5);
@@ -676,39 +813,65 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.translate(-(state.camX || STAGE_W / 2), -(state.camY || STAGE_H / 2));
   }
 
-  // 1. Multi-Stop Atmospheric Sky
+  // 1. Dynamic Time-of-Day Sky Gradient per Biome
   const sky = ctx.createLinearGradient(0, 0, 0, STAGE_H);
   if (state.biome === 'volcano') {
-    sky.addColorStop(0, '#18080c');
-    sky.addColorStop(0.48, '#7c2d12');
-    sky.addColorStop(0.85, '#ea580c');
+    sky.addColorStop(0, '#140508');
+    sky.addColorStop(0.45, '#7f1d1d');
+    sky.addColorStop(0.84, '#ea580c');
     sky.addColorStop(1, '#fed7aa');
   } else if (state.biome === 'arctic') {
-    sky.addColorStop(0, '#06152d');
-    sky.addColorStop(0.5, '#0369a1');
-    sky.addColorStop(0.85, '#38bdf8');
+    sky.addColorStop(0, '#041024');
+    sky.addColorStop(0.48, '#0369a1');
+    sky.addColorStop(0.84, '#38bdf8');
     sky.addColorStop(1, '#e0f2fe');
   } else if (state.biome === 'desert' || state.biome === 'canyon') {
-    sky.addColorStop(0, '#172554');
-    sky.addColorStop(0.5, '#0284c7');
-    sky.addColorStop(0.84, '#fbbf24');
-    sky.addColorStop(1, '#fef9c3');
+    sky.addColorStop(0, '#1e1b4b');
+    sky.addColorStop(0.45, '#be185d');
+    sky.addColorStop(0.78, '#f59e0b');
+    sky.addColorStop(1, '#fef08a');
   } else {
-    sky.addColorStop(0, '#0f2952');
-    sky.addColorStop(0.52, '#2563eb');
-    sky.addColorStop(0.85, '#60a5fa');
+    sky.addColorStop(0, '#0c244a');
+    sky.addColorStop(0.5, '#1d4ed8');
+    sky.addColorStop(0.84, '#60a5fa');
     sky.addColorStop(1, '#dbeafe');
   }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, STAGE_W, STAGE_H);
 
+  // Storm Lightning Bolt & Sky Flash (during Rain weather)
+  if (state.weather === 'rain' && state.quality !== 'low') {
+    const boltCycle = t % 5.2;
+    if (boltCycle < 0.22) {
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      ctx.fillStyle = `rgba(186, 230, 253, ${0.26 * (1 - boltCycle / 0.22)})`;
+      ctx.fillRect(0, 0, STAGE_W, STAGE_H);
+
+      const bx = 280 + ((Math.floor(t / 5.2) * 430) % (STAGE_W - 560));
+      ctx.strokeStyle = '#ffffff';
+      ctx.shadowColor = '#38bdf8';
+      ctx.shadowBlur = 18;
+      ctx.lineWidth = 3.5;
+      ctx.beginPath();
+      ctx.moveTo(bx, 20);
+      ctx.lineTo(bx - 28, 125);
+      ctx.lineTo(bx + 18, 195);
+      ctx.lineTo(bx - 36, 310);
+      ctx.lineTo(bx + 12, 390);
+      ctx.stroke();
+      ctx.restore();
+    }
+  }
+
   // Arctic Aurora Borealis
   if (state.biome === 'arctic') {
     ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     const aur = ctx.createLinearGradient(0, 40, STAGE_W, 220);
     aur.addColorStop(0, 'rgba(52, 211, 153, 0)');
-    aur.addColorStop(0.35, 'rgba(52, 211, 153, 0.22)');
-    aur.addColorStop(0.7, 'rgba(168, 85, 247, 0.2)');
+    aur.addColorStop(0.35, 'rgba(52, 211, 153, 0.24)');
+    aur.addColorStop(0.7, 'rgba(168, 85, 247, 0.22)');
     aur.addColorStop(1, 'rgba(56, 189, 248, 0)');
     ctx.fillStyle = aur;
     ctx.beginPath();
@@ -723,19 +886,22 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
-  // Volumetric Sun Disc & Halo
+  // Volumetric Sun Disc & God-Ray Halo
   if (typeof state.sunX === 'number') {
-    const sg = ctx.createRadialGradient(state.sunX, 115, 12, state.sunX, 115, 165);
-    sg.addColorStop(0, 'rgba(255, 251, 214, 0.98)');
-    sg.addColorStop(0.25, 'rgba(253, 224, 71, 0.42)');
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const sg = ctx.createRadialGradient(state.sunX, 115, 12, state.sunX, 115, 185);
+    sg.addColorStop(0, 'rgba(255, 251, 214, 0.95)');
+    sg.addColorStop(0.28, 'rgba(253, 224, 71, 0.35)');
     sg.addColorStop(1, 'rgba(253, 224, 71, 0)');
     ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.arc(state.sunX, 115, 165, 0, Math.PI * 2);
+    ctx.arc(state.sunX, 115, 185, 0, Math.PI * 2);
     ctx.fill();
+    ctx.restore();
   }
 
-  // 2. Three-Layer Parallax Mountain Ridges
+  // 2. Three-Layer Parallax Mountain Silhouettes
   ctx.fillStyle = state.biome === 'volcano' ? 'rgba(68, 22, 18, 0.48)' : 'rgba(15, 38, 72, 0.34)';
   ctx.beginPath();
   ctx.moveTo(0, STAGE_H);
@@ -822,7 +988,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.stroke();
   });
 
-  // 3. Textured 2.5D Destructible Terrain + Wind-Bending Foliage + Settled Snow/Craters
+  // 3. Textured 2.5D Destructible Terrain + Foliage + Glowing Crater Fissures
   const terrain = state.terrain;
   if (terrain && terrain.length > 0) {
     (state.trees || []).forEach(tr => {
@@ -833,8 +999,8 @@ export function renderBattlefieldScene(canvas, state) {
 
     const tGrad = ctx.createLinearGradient(0, STAGE_H * 0.35, 0, STAGE_H);
     if (state.biome === 'desert' || state.biome === 'canyon') {
-      tGrad.addColorStop(0, '#f59e0b');
-      tGrad.addColorStop(0.24, '#b45309');
+      tGrad.addColorStop(0, '#d97706');
+      tGrad.addColorStop(0.24, '#92400e');
       tGrad.addColorStop(1, '#451a03');
     } else if (state.biome === 'volcano') {
       tGrad.addColorStop(0, '#57534e');
@@ -894,7 +1060,7 @@ export function renderBattlefieldScene(canvas, state) {
       }
     });
 
-    // Settled Snow Blanket on Snowy / Arctic Terrain
+    // Settled Snow Blanket
     if (state.weather === 'snow') {
       ctx.fillStyle = 'rgba(248, 250, 252, 0.85)';
       ctx.beginPath();
@@ -914,7 +1080,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.strokeStyle = state.weather === 'snow' || state.biome === 'arctic'
       ? '#ffffff'
       : state.biome === 'desert' || state.biome === 'canyon'
-        ? '#fef08a'
+        ? '#fde047'
         : state.biome === 'volcano'
           ? '#fb923c'
           : '#a3e635';
@@ -926,18 +1092,34 @@ export function renderBattlefieldScene(canvas, state) {
     }
     ctx.stroke();
 
-    // Scorched Ash Crust on Blast Craters
-    ctx.strokeStyle = 'rgba(15, 23, 42, 0.85)';
-    ctx.lineWidth = 4;
+    // Scorched Ash Crust & Subterranean Glowing Magma Cracks on Blast Craters
     (state.craters || []).forEach(cr => {
       const start = Math.max(0, cr.x - cr.r);
       const end = Math.min(STAGE_W - 1, cr.x + cr.r);
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.lineWidth = 4.5;
       ctx.beginPath();
       for (let x = start; x <= end; x += 2) {
         if (x === start) ctx.moveTo(x, terrain[x] + 1);
         else ctx.lineTo(x, terrain[x] + 1);
       }
       ctx.stroke();
+
+      // Glowing magma fissures branching down into the earth
+      const cy = terrain[Math.min(STAGE_W - 1, Math.max(0, cr.x))] || STAGE_H;
+      if (cy < STAGE_H - 25) {
+        ctx.save();
+        ctx.strokeStyle = 'rgba(251, 146, 60, 0.65)';
+        ctx.lineWidth = 1.6;
+        ctx.beginPath();
+        ctx.moveTo(cr.x - cr.r * 0.3, cy + 2);
+        ctx.lineTo(cr.x - cr.r * 0.55, cy + 22);
+        ctx.lineTo(cr.x - cr.r * 0.4, cy + 40);
+        ctx.moveTo(cr.x + cr.r * 0.25, cy + 2);
+        ctx.lineTo(cr.x + cr.r * 0.5, cy + 26);
+        ctx.stroke();
+        ctx.restore();
+      }
     });
   }
 
@@ -945,6 +1127,7 @@ export function renderBattlefieldScene(canvas, state) {
   const pulse = Math.sin(now * 0.006) * 3;
   (state.portals || []).forEach(pt => {
     ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     const r = (pt.r || 24) + pulse * 0.5;
     const pg = ctx.createRadialGradient(pt.x, pt.y, 2, pt.x, pt.y, r);
     pg.addColorStop(0, '#ffffff');
@@ -954,36 +1137,25 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.beginPath();
     ctx.arc(pt.x, pt.y, r, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.strokeStyle = pt.color || '#38bdf8';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(pt.x, pt.y, r * 0.85, 0, Math.PI * 2);
-    ctx.stroke();
     ctx.restore();
   });
 
   (state.bumpers || []).forEach(bm => {
     ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     const r = (bm.r || 22) - pulse * 0.4;
     const bg = ctx.createRadialGradient(bm.x, bm.y, 2, bm.x, bm.y, r);
     bg.addColorStop(0, '#fef9c3');
-    bg.addColorStop(0.55, 'rgba(250, 204, 21, 0.45)');
+    bg.addColorStop(0.55, 'rgba(250, 204, 21, 0.5)');
     bg.addColorStop(1, 'rgba(250, 204, 21, 0)');
     ctx.fillStyle = bg;
     ctx.beginPath();
     ctx.arc(bm.x, bm.y, r, 0, Math.PI * 2);
     ctx.fill();
-
-    ctx.strokeStyle = '#facc15';
-    ctx.lineWidth = 2.5;
-    ctx.beginPath();
-    ctx.arc(bm.x, bm.y, r * 0.85, 0, Math.PI * 2);
-    ctx.stroke();
     ctx.restore();
   });
 
-  // Detailed Strapped Military Supply Crates + Swaying Parachute
+  // Strapped Military Supply Crates + Swaying Parachute
   (state.crates || []).forEach(cr => {
     ctx.save();
     if (!cr.landed) {
@@ -1037,14 +1209,44 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Ballistic Aiming Arc
+  // Store-Style Radial Aiming Protractor Gauge + Ballistic Trajectory Dots
   const active = state.players && state.players[state.turnIdx];
   if (active && active.hp > 0 && active.type === 'human' && (!state.projectiles || state.projectiles.length === 0)) {
     const rad = (active.angle * Math.PI) / 180;
+    const sc = active.scale || 1;
+    const pivotY = active.y - 14 * sc;
+
+    // Curved Radial Degree/Power Protractor Arc around Active Tank
+    ctx.save();
+    const arcR = 46 * sc;
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.22)';
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.arc(active.x, pivotY, arcR, Math.PI, 0);
+    ctx.stroke();
+
+    // Active Aim Wedge Highlight
+    ctx.strokeStyle = 'rgba(250, 204, 21, 0.78)';
+    ctx.lineWidth = 3.5;
+    ctx.beginPath();
+    ctx.arc(active.x, pivotY, arcR, -rad - 0.14, -rad + 0.14);
+    ctx.stroke();
+
+    // Power Fill Ring inside Protractor
+    const pwrR = (18 + (active.power / 100) * 28) * sc;
+    ctx.fillStyle = 'rgba(250, 204, 21, 0.10)';
+    ctx.beginPath();
+    ctx.moveTo(active.x, pivotY);
+    ctx.arc(active.x, pivotY, pwrR, -rad - 0.22, -rad + 0.22);
+    ctx.closePath();
+    ctx.fill();
+    ctx.restore();
+
+    // Ballistic Prediction Dots
     const speed = (active.power / 100) * 890 * (active.pwrMult || 1);
-    const bLen = (active.chassis === 'longbow' || active.chassis === 'spectre' ? 31 : 22.5) * (active.scale || 1);
+    const bLen = (active.chassis === 'longbow' || active.chassis === 'spectre' ? 32 : 24) * sc;
     let px = active.x + Math.cos(rad) * bLen;
-    let py = active.y - 13.5 * (active.scale || 1) - Math.sin(rad) * bLen;
+    let py = pivotY - Math.sin(rad) * bLen;
     let vx = Math.cos(rad) * speed;
     let vy = -Math.sin(rad) * speed;
     const dots = 18 + (active.sightBonus || 0) * 6;
@@ -1182,35 +1384,45 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
-  // Projectiles & Glowing Trails
+  // Projectiles with Fiery Rocket Plumes & Additive Glow
   (state.projectiles || []).forEach(proj => {
     if (Array.isArray(proj.trail) && proj.trail.length > 1) {
-      ctx.strokeStyle = proj.weap?.color || '#fef08a';
-      ctx.lineWidth = 3.2;
-      ctx.beginPath();
-      proj.trail.forEach((pt, idx) => {
-        if (idx === 0) ctx.moveTo(pt.x, pt.y);
-        else ctx.lineTo(pt.x, pt.y);
-      });
-      ctx.stroke();
+      ctx.save();
+      ctx.globalCompositeOperation = 'lighter';
+      for (let i = 1; i < proj.trail.length; i++) {
+        const ratio = i / proj.trail.length;
+        ctx.strokeStyle = i > proj.trail.length - 7 ? '#fef08a' : (proj.weap?.color || '#f97316');
+        ctx.globalAlpha = ratio * 0.85;
+        ctx.lineWidth = 1.5 + ratio * 4.5;
+        ctx.beginPath();
+        ctx.moveTo(proj.trail[i - 1].x, proj.trail[i - 1].y);
+        ctx.lineTo(proj.trail[i].x, proj.trail[i].y);
+        ctx.stroke();
+      }
+      ctx.restore();
     }
-    ctx.fillStyle = proj.weap?.color || '#ef4444';
+
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const pg = ctx.createRadialGradient(proj.x, proj.y, 1, proj.x, proj.y, 14);
+    pg.addColorStop(0, '#ffffff');
+    pg.addColorStop(0.45, proj.weap?.color || '#f97316');
+    pg.addColorStop(1, 'rgba(249, 115, 22, 0)');
+    ctx.fillStyle = pg;
     ctx.beginPath();
-    ctx.arc(proj.x, proj.y, 5, 0, Math.PI * 2);
+    ctx.arc(proj.x, proj.y, 14, 0, Math.PI * 2);
     ctx.fill();
-    ctx.fillStyle = '#ffffff';
-    ctx.beginPath();
-    ctx.arc(proj.x, proj.y, 2, 0, Math.PI * 2);
-    ctx.fill();
+    ctx.restore();
   });
 
-  // Shockwaves & Multi-Stage Fireball Explosions
+  // Additive Shockwaves & Multi-Stage Fireball Blasts
   (state.shockwaves || []).forEach(sw => {
     const alpha = Math.max(0, sw.life / (sw.maxLife || 0.42));
     ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 3.5;
+    ctx.lineWidth = 4;
     ctx.beginPath();
     ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
     ctx.stroke();
@@ -1221,15 +1433,16 @@ export function renderBattlefieldScene(canvas, state) {
     const p = Math.min(1, ex.t / (ex.dur || 0.4));
     const r = Math.max(4, ex.maxR * Math.sin(p * Math.PI));
     ctx.save();
-    ctx.globalAlpha = Math.max(0, 1 - p);
-    const eg = ctx.createRadialGradient(ex.x, ex.y, 2, ex.x, ex.y, r);
+    ctx.globalCompositeOperation = 'lighter';
+    ctx.globalAlpha = Math.max(0, 1 - p * 0.85);
+    const eg = ctx.createRadialGradient(ex.x, ex.y, 2, ex.x, ex.y, r * 1.45);
     eg.addColorStop(0, '#ffffff');
-    eg.addColorStop(0.38, ex.isDirt ? '#a3e635' : '#fde047');
-    eg.addColorStop(0.75, ex.isDirt ? '#4d7c0f' : '#f97316');
+    eg.addColorStop(0.32, ex.isDirt ? '#a3e635' : '#fef08a');
+    eg.addColorStop(0.68, ex.isDirt ? '#4d7c0f' : '#f97316');
     eg.addColorStop(1, 'rgba(234, 88, 12, 0)');
     ctx.fillStyle = eg;
     ctx.beginPath();
-    ctx.arc(ex.x, ex.y, r, 0, Math.PI * 2);
+    ctx.arc(ex.x, ex.y, r * 1.45, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   });
