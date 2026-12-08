@@ -1,4 +1,4 @@
-// js/renderer.js — Web Audio synthesizer, live title diorama, and 2.5D tank/battlefield rendering
+// js/renderer.js — Web Audio synthesizer, live title diorama, and 2.5D shaded tank/battlefield rendering
 import { STAGE_W, STAGE_H } from './catalogs.js';
 
 export const sfx = {
@@ -63,7 +63,7 @@ export const sfx = {
     this.noise(0.32 * s, Math.min(0.26, 0.14 * s), 520 / Math.sqrt(s));
     this.tone(95 / Math.sqrt(s), 'sine', 0.28 * s, Math.min(0.18, 0.1 * s), 32);
   },
-  big(scale = 1.6) {
+  big() {
     this.boom(true);
     setTimeout(() => this.noise(0.45, 0.16, 360), 60);
   },
@@ -79,18 +79,34 @@ export const sfx = {
   }
 };
 
-function applySkinStyle(ctx, color, skinId = 'standard') {
+function shadeHex(hex, amt) {
+  let c = (hex || '#16a34a').replace('#', '');
+  if (c.length === 3) c = c.split('').map(x => x + x).join('');
+  const num = parseInt(c, 16);
+  if (Number.isNaN(num)) return hex;
+  const r = Math.max(0, Math.min(255, (num >> 16) + amt));
+  const g = Math.max(0, Math.min(255, ((num >> 8) & 0xff) + amt));
+  const b = Math.max(0, Math.min(255, (num & 0xff) + amt));
+  return `rgb(${r},${g},${b})`;
+}
+
+function makeArmorGradient(ctx, color, skinId, topY, botY) {
+  const g = ctx.createLinearGradient(0, topY, 0, botY);
   if (skinId === 'gold') {
-    const g = ctx.createLinearGradient(-16, -22, 16, 6);
-    g.addColorStop(0, '#fef08a');
-    g.addColorStop(0.5, '#eab308');
-    g.addColorStop(1, '#854d0e');
-    ctx.fillStyle = g;
+    g.addColorStop(0, '#fef9c3');
+    g.addColorStop(0.38, '#facc15');
+    g.addColorStop(0.75, '#ca8a04');
+    g.addColorStop(1, '#713f12');
   } else if (skinId === 'neon') {
-    ctx.fillStyle = '#0f172a';
+    g.addColorStop(0, '#334155');
+    g.addColorStop(0.5, '#0f172a');
+    g.addColorStop(1, '#020617');
   } else {
-    ctx.fillStyle = color || '#16a34a';
+    g.addColorStop(0, shadeHex(color, 58));
+    g.addColorStop(0.42, color);
+    g.addColorStop(1, shadeHex(color, -62));
   }
+  return g;
 }
 
 export function drawTankPreview(
@@ -111,65 +127,168 @@ export function drawTankPreview(
   ctx.translate(x, y - bounceY);
   ctx.scale(scale, scale);
 
-  // Shadow
-  ctx.fillStyle = 'rgba(0, 0, 0, 0.32)';
+  const isHover = chassisId === 'valkyrie';
+  const isHeavy = chassisId === 'goliath' || chassisId === 'mammoth' || chassisId === 'inferno';
+  const isScout = chassisId === 'viper';
+  const isDual = chassisId === 'crusher';
+  const isSniper = chassisId === 'longbow' || chassisId === 'spectre';
+
+  // Ground contact shadow
+  ctx.fillStyle = 'rgba(0, 0, 0, 0.42)';
   ctx.beginPath();
-  ctx.ellipse(0, 4, 22, 4.5, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 4, isHeavy ? 27 : 23, 5, 0, 0, Math.PI * 2);
   ctx.fill();
 
-  // Barrel
+  // Turret Barrel(s)
   ctx.save();
-  ctx.translate(0, -12);
+  ctx.translate(0, isHeavy ? -15 : -13);
   ctx.rotate((-angleDeg * Math.PI) / 180);
-  const bOff = -recoil * 5;
-  const barrelLen = (chassisId === 'longbow' || chassisId === 'spectre') ? 27 : 21;
-  ctx.fillStyle = '#1e293b';
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 2;
-  ctx.fillRect(bOff, -3, barrelLen, 6);
-  ctx.strokeRect(bOff, -3, barrelLen, 6);
+  const bOff = -recoil * 5.5;
+  const barrelLen = isSniper ? 29 : isHeavy ? 25 : 22;
+  const barrelH = isHeavy ? 7 : 5.5;
+
+  const drawBarrel = (yShift) => {
+    const bGrad = ctx.createLinearGradient(0, yShift - barrelH / 2, 0, yShift + barrelH / 2);
+    bGrad.addColorStop(0, '#64748b');
+    bGrad.addColorStop(0.45, '#1e293b');
+    bGrad.addColorStop(1, '#090d16');
+    ctx.fillStyle = bGrad;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.roundRect(bOff, yShift - barrelH / 2, barrelLen, barrelH, 2);
+    ctx.fill();
+    ctx.stroke();
+
+    // Muzzle brake / tip
+    ctx.fillStyle = skinId === 'neon' ? '#22d3ee' : shadeHex(color, 20);
+    ctx.fillRect(bOff + barrelLen - 5, yShift - barrelH / 2 - 1, 5, barrelH + 2);
+    ctx.strokeRect(bOff + barrelLen - 5, yShift - barrelH / 2 - 1, 5, barrelH + 2);
+  };
+
+  if (isDual) {
+    drawBarrel(-2.6);
+    drawBarrel(2.6);
+  } else {
+    drawBarrel(0);
+  }
   ctx.restore();
 
-  // Turret & Hull
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 2;
-  applySkinStyle(ctx, color, skinId);
+  // 2.5D Sloped Turret Cupola
+  const turW = isHeavy ? 22 : isScout ? 16 : 19;
+  const turH = isHeavy ? 11 : 9.5;
+  const turY = isHeavy ? -22 : -20;
+  ctx.fillStyle = makeArmorGradient(ctx, color, skinId, turY, turY + turH);
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 1.8;
   ctx.beginPath();
-  ctx.roundRect(-9, -19, 18, 9, 4);
+  ctx.moveTo(-turW * 0.5, turY + turH);
+  ctx.lineTo(-turW * 0.36, turY);
+  ctx.lineTo(turW * 0.36, turY);
+  ctx.lineTo(turW * 0.5, turY + turH);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
-  applySkinStyle(ctx, color, skinId);
+  // Commander Hatch & Specular Rim Highlight
+  ctx.fillStyle = shadeHex(color, 75);
+  ctx.fillRect(-4, turY - 2, 8, 2.5);
+  ctx.strokeStyle = 'rgba(255,255,255,0.45)';
+  ctx.lineWidth = 1;
   ctx.beginPath();
-  ctx.roundRect(-18, -11, 36, 8, 3);
+  ctx.moveTo(-turW * 0.32, turY + 1.5);
+  ctx.lineTo(turW * 0.32, turY + 1.5);
+  ctx.stroke();
+
+  // 2.5D Beveled Hull Body
+  const hullW = isHeavy ? 42 : isScout ? 34 : 38;
+  const hullY = isHeavy ? -12.5 : -11.5;
+  const hullH = isHeavy ? 9.5 : 8.5;
+  ctx.fillStyle = makeArmorGradient(ctx, color, skinId, hullY, hullY + hullH);
+  ctx.strokeStyle = '#090d16';
+  ctx.lineWidth = 1.8;
+  ctx.beginPath();
+  ctx.moveTo(-hullW * 0.5, hullY + hullH);
+  ctx.lineTo(-hullW * 0.42, hullY);
+  ctx.lineTo(hullW * 0.42, hullY);
+  ctx.lineTo(hullW * 0.5, hullY + hullH);
+  ctx.closePath();
   ctx.fill();
   ctx.stroke();
 
+  // Armor Skirts / Camo / Neon Trim
   if (skinId === 'camo') {
-    ctx.fillStyle = 'rgba(20, 40, 15, 0.35)';
-    ctx.fillRect(-12, -10, 9, 5);
-    ctx.fillRect(3, -17, 7, 4);
+    ctx.fillStyle = 'rgba(20, 42, 14, 0.48)';
+    ctx.beginPath();
+    ctx.ellipse(-7, hullY + 4, 5, 2.5, 0.2, 0, Math.PI * 2);
+    ctx.ellipse(6, hullY + 4.5, 6, 2.2, -0.2, 0, Math.PI * 2);
+    ctx.fill();
   } else if (skinId === 'neon') {
     ctx.strokeStyle = '#22d3ee';
-    ctx.lineWidth = 1.5;
-    ctx.strokeRect(-16, -9, 32, 4);
+    ctx.lineWidth = 1.6;
+    ctx.beginPath();
+    ctx.moveTo(-hullW * 0.4, hullY + 3.5);
+    ctx.lineTo(hullW * 0.4, hullY + 3.5);
+    ctx.stroke();
+  } else {
+    // Metallic bevel highlight line
+    ctx.strokeStyle = 'rgba(255,255,255,0.42)';
+    ctx.lineWidth = 1.1;
+    ctx.beginPath();
+    ctx.moveTo(-hullW * 0.38, hullY + 1.6);
+    ctx.lineTo(hullW * 0.38, hullY + 1.6);
+    ctx.stroke();
   }
 
-  // Treads
-  ctx.strokeStyle = '#0f172a';
-  ctx.lineWidth = 2;
-  ctx.fillStyle = '#1e293b';
-  ctx.beginPath();
-  ctx.roundRect(-20, -4, 40, 8, 4);
-  ctx.fill();
-  ctx.stroke();
+  // Treads or Hover Thrusters
+  if (isHover) {
+    const glow = ctx.createLinearGradient(0, -4, 0, 5);
+    glow.addColorStop(0, '#38bdf8');
+    glow.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    ctx.fillStyle = glow;
+    ctx.fillRect(-17, -2, 34, 7);
 
-  const shift = ((treadPhase % 1 + 1) % 1) * 7;
-  ctx.fillStyle = '#64748b';
-  for (let rx = -14 + shift; rx <= 14; rx += 7) {
+    ctx.fillStyle = '#1e293b';
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.8;
     ctx.beginPath();
-    ctx.arc(rx, 0, 1.8, 0, Math.PI * 2);
+    ctx.roundRect(-19, -4.5, 38, 5, 3);
     ctx.fill();
+    ctx.stroke();
+  } else {
+    const trW = isHeavy ? 44 : isScout ? 36 : 40;
+    const trGrad = ctx.createLinearGradient(0, -4, 0, 4);
+    trGrad.addColorStop(0, '#334155');
+    trGrad.addColorStop(0.5, '#1e293b');
+    trGrad.addColorStop(1, '#090d16');
+    ctx.fillStyle = trGrad;
+    ctx.strokeStyle = '#090d16';
+    ctx.lineWidth = 1.8;
+    ctx.beginPath();
+    ctx.roundRect(-trW / 2, -4, trW, 8, 4);
+    ctx.fill();
+    ctx.stroke();
+
+    // Road wheels & animated tread cleats
+    const wheelCount = isHeavy ? 6 : 5;
+    const span = trW - 12;
+    for (let i = 0; i < wheelCount; i++) {
+      const wx = -span / 2 + (span / (wheelCount - 1)) * i;
+      ctx.fillStyle = '#64748b';
+      ctx.beginPath();
+      ctx.arc(wx, 0, 2.3, 0, Math.PI * 2);
+      ctx.fill();
+      ctx.fillStyle = '#0f172a';
+      ctx.beginPath();
+      ctx.arc(wx, 0, 0.9, 0, Math.PI * 2);
+      ctx.fill();
+    }
+
+    const shift = ((treadPhase % 1 + 1) % 1) * 6;
+    ctx.fillStyle = '#94a3b8';
+    for (let cx = -trW / 2 + 4 + shift; cx <= trW / 2 - 4; cx += 6) {
+      ctx.fillRect(cx - 1, -4.5, 2, 1.4);
+    }
   }
 
   ctx.restore();
@@ -302,49 +421,83 @@ export function renderBattlefieldScene(canvas, state) {
   const ch = canvas.height || STAGE_H;
   const scaleX = cw / STAGE_W;
   const scaleY = ch / STAGE_H;
+  const now = performance.now();
 
   ctx.save();
   ctx.scale(scaleX, scaleY);
 
-  // Camera zoom & follow
   const zoom = state.camZoom || 1;
-  if (zoom !== 1.001) {
+  if (Math.abs(zoom - 1) > 0.002) {
     ctx.translate(STAGE_W / 2, STAGE_H / 2);
     ctx.scale(zoom, zoom);
     ctx.translate(-(state.camX || STAGE_W / 2), -(state.camY || STAGE_H / 2));
   }
 
-  // Sky
+  // 1. Atmospheric Sky Gradient
   const sky = ctx.createLinearGradient(0, 0, 0, STAGE_H);
   if (state.biome === 'volcano') {
-    sky.addColorStop(0, '#271117');
-    sky.addColorStop(0.55, '#7c2d12');
+    sky.addColorStop(0, '#1c0a0e');
+    sky.addColorStop(0.5, '#7c2d12');
     sky.addColorStop(1, '#fdba74');
   } else if (state.biome === 'arctic') {
-    sky.addColorStop(0, '#0f2942');
+    sky.addColorStop(0, '#0c2340');
+    sky.addColorStop(0.55, '#0284c7');
+    sky.addColorStop(1, '#bae6fd');
+  } else if (state.biome === 'desert' || state.biome === 'canyon') {
+    sky.addColorStop(0, '#1e3a8a');
     sky.addColorStop(0.55, '#38bdf8');
-    sky.addColorStop(1, '#e0f2fe');
+    sky.addColorStop(1, '#fef08a');
   } else {
-    sky.addColorStop(0, '#1d4ed8');
-    sky.addColorStop(0.58, '#60a5fa');
+    sky.addColorStop(0, '#1e3a8a');
+    sky.addColorStop(0.55, '#3b82f6');
     sky.addColorStop(1, '#bae6fd');
   }
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, STAGE_W, STAGE_H);
 
-  // Sun
+  // Sun + Volumetric Halo
   if (typeof state.sunX === 'number') {
-    ctx.fillStyle = 'rgba(254, 240, 138, 0.9)';
+    const sg = ctx.createRadialGradient(state.sunX, 115, 10, state.sunX, 115, 140);
+    sg.addColorStop(0, 'rgba(254, 249, 195, 0.95)');
+    sg.addColorStop(0.3, 'rgba(253, 224, 71, 0.35)');
+    sg.addColorStop(1, 'rgba(253, 224, 71, 0)');
+    ctx.fillStyle = sg;
     ctx.beginPath();
-    ctx.arc(state.sunX, 115, 34, 0, Math.PI * 2);
+    ctx.arc(state.sunX, 115, 140, 0, Math.PI * 2);
     ctx.fill();
   }
 
+  // 2. Parallax Distant Mountain Ridges (2.5D Depth)
+  ctx.fillStyle = state.biome === 'volcano' ? 'rgba(68, 25, 20, 0.45)' : 'rgba(30, 58, 95, 0.32)';
+  ctx.beginPath();
+  ctx.moveTo(0, STAGE_H);
+  for (let x = 0; x <= STAGE_W; x += 40) {
+    const ry = 430 + Math.sin(x * 0.004 + 0.5) * 65 + Math.cos(x * 0.011) * 28;
+    ctx.lineTo(x, ry);
+  }
+  ctx.lineTo(STAGE_W, STAGE_H);
+  ctx.closePath();
+  ctx.fill();
+
+  ctx.fillStyle = state.biome === 'volcano' ? 'rgba(41, 18, 15, 0.55)' : 'rgba(23, 48, 82, 0.42)';
+  ctx.beginPath();
+  ctx.moveTo(0, STAGE_H);
+  for (let x = 0; x <= STAGE_W; x += 32) {
+    const ry = 490 + Math.sin(x * 0.006 + 2.2) * 52 + Math.sin(x * 0.016) * 20;
+    ctx.lineTo(x, ry);
+  }
+  ctx.lineTo(STAGE_W, STAGE_H);
+  ctx.closePath();
+  ctx.fill();
+
   // Clouds
-  ctx.fillStyle = 'rgba(255, 255, 255, 0.45)';
   (state.clouds || []).forEach(c => {
+    const sc = c.scale || 1;
+    ctx.fillStyle = 'rgba(255, 255, 255, 0.42)';
     ctx.beginPath();
-    ctx.ellipse(c.x, c.y, 56 * (c.scale || 1), 15 * (c.scale || 1), 0, 0, Math.PI * 2);
+    ctx.ellipse(c.x, c.y, 58 * sc, 15 * sc, 0, 0, Math.PI * 2);
+    ctx.ellipse(c.x - 24 * sc, c.y + 4 * sc, 34 * sc, 11 * sc, 0, 0, Math.PI * 2);
+    ctx.ellipse(c.x + 26 * sc, c.y + 3 * sc, 36 * sc, 12 * sc, 0, 0, Math.PI * 2);
     ctx.fill();
   });
 
@@ -360,26 +513,26 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.stroke();
   });
 
-  // Terrain
+  // 3. Stratified 2.5D Destructible Terrain
   const terrain = state.terrain;
   if (terrain && terrain.length > 0) {
-    const tGrad = ctx.createLinearGradient(0, STAGE_H * 0.4, 0, STAGE_H);
+    const tGrad = ctx.createLinearGradient(0, STAGE_H * 0.35, 0, STAGE_H);
     if (state.biome === 'desert' || state.biome === 'canyon') {
-      tGrad.addColorStop(0, '#eab308');
-      tGrad.addColorStop(0.2, '#ca8a04');
-      tGrad.addColorStop(1, '#713f12');
+      tGrad.addColorStop(0, '#f59e0b');
+      tGrad.addColorStop(0.25, '#b45309');
+      tGrad.addColorStop(1, '#451a03');
     } else if (state.biome === 'volcano') {
-      tGrad.addColorStop(0, '#44403c');
+      tGrad.addColorStop(0, '#57534e');
       tGrad.addColorStop(0.25, '#292524');
-      tGrad.addColorStop(1, '#1c1917');
+      tGrad.addColorStop(1, '#0c0a09');
     } else if (state.biome === 'arctic') {
-      tGrad.addColorStop(0, '#f8fafc');
-      tGrad.addColorStop(0.2, '#94a3b8');
-      tGrad.addColorStop(1, '#334155');
+      tGrad.addColorStop(0, '#e2e8f0');
+      tGrad.addColorStop(0.22, '#64748b');
+      tGrad.addColorStop(1, '#1e293b');
     } else {
-      tGrad.addColorStop(0, '#65a30d');
-      tGrad.addColorStop(0.16, '#785233');
-      tGrad.addColorStop(1, '#3b2516');
+      tGrad.addColorStop(0, '#4d7c0f');
+      tGrad.addColorStop(0.18, '#6b4423');
+      tGrad.addColorStop(1, '#29170b');
     }
 
     ctx.fillStyle = tGrad;
@@ -393,8 +546,20 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.closePath();
     ctx.fill();
 
-    ctx.strokeStyle = state.biome === 'arctic' ? '#ffffff' : state.biome === 'desert' ? '#fde047' : '#84cc16';
-    ctx.lineWidth = 3.5;
+    // Sub-surface rock strata band for 2.5D cross-section look
+    ctx.fillStyle = 'rgba(0, 0, 0, 0.16)';
+    ctx.beginPath();
+    ctx.moveTo(0, STAGE_H);
+    for (let x = 0; x < terrain.length; x += 4) {
+      ctx.lineTo(x, terrain[x] + 24);
+    }
+    ctx.lineTo(STAGE_W, STAGE_H);
+    ctx.closePath();
+    ctx.fill();
+
+    // Thick 2.5D Top Turf / Snow / Sand Rim
+    ctx.strokeStyle = state.biome === 'arctic' ? '#ffffff' : state.biome === 'desert' ? '#fde047' : state.biome === 'volcano' ? '#f97316' : '#84cc16';
+    ctx.lineWidth = 5;
     ctx.beginPath();
     for (let x = 0; x < terrain.length; x += 2) {
       if (x === 0) ctx.moveTo(x, terrain[x]);
@@ -403,13 +568,16 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.stroke();
   }
 
-  // Portals & Bumpers
+  // Portals & Bumpers with Animated Pulse Rings
+  const pulse = Math.sin(now * 0.006) * 3;
   (state.portals || []).forEach(pt => {
     ctx.save();
     ctx.strokeStyle = pt.color || '#38bdf8';
+    ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
     ctx.lineWidth = 3;
     ctx.beginPath();
-    ctx.arc(pt.x, pt.y, pt.r || 24, 0, Math.PI * 2);
+    ctx.arc(pt.x, pt.y, (pt.r || 24) + pulse * 0.5, 0, Math.PI * 2);
+    ctx.fill();
     ctx.stroke();
     ctx.restore();
   });
@@ -419,15 +587,29 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.strokeStyle = '#facc15';
     ctx.lineWidth = 2.5;
     ctx.beginPath();
-    ctx.arc(bm.x, bm.y, bm.r || 22, 0, Math.PI * 2);
+    ctx.arc(bm.x, bm.y, (bm.r || 22) - pulse * 0.4, 0, Math.PI * 2);
     ctx.fill();
     ctx.stroke();
     ctx.restore();
   });
 
-  // Supply crates
+  // Supply crates with Parachute
   (state.crates || []).forEach(cr => {
     ctx.save();
+    if (!cr.landed) {
+      ctx.strokeStyle = '#e2e8f0';
+      ctx.lineWidth = 1.5;
+      ctx.beginPath();
+      ctx.moveTo(cr.x - 14, cr.y - 34);
+      ctx.lineTo(cr.x - 6, cr.y - 18);
+      ctx.moveTo(cr.x + 14, cr.y - 34);
+      ctx.lineTo(cr.x + 6, cr.y - 18);
+      ctx.stroke();
+      ctx.fillStyle = '#f8fafc';
+      ctx.beginPath();
+      ctx.arc(cr.x, cr.y - 34, 15, Math.PI, 0);
+      ctx.fill();
+    }
     ctx.fillStyle = '#d97706';
     ctx.strokeStyle = '#fef08a';
     ctx.lineWidth = 2;
@@ -436,34 +618,44 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  // Aiming trajectory dots for current active tank
+  // Aiming Trajectory Arc
   const active = state.players && state.players[state.turnIdx];
   if (active && active.hp > 0 && active.type === 'human' && (!state.projectiles || state.projectiles.length === 0)) {
     const rad = (active.angle * Math.PI) / 180;
     const speed = (active.power / 100) * 890 * (active.pwrMult || 1);
-    const bLen = (active.chassis === 'longbow' || active.chassis === 'spectre' ? 28 : 21) * (active.scale || 1);
+    const bLen = (active.chassis === 'longbow' || active.chassis === 'spectre' ? 29 : 22) * (active.scale || 1);
     let px = active.x + Math.cos(rad) * bLen;
-    let py = active.y - 10 * (active.scale || 1) - Math.sin(rad) * bLen;
+    let py = active.y - 13 * (active.scale || 1) - Math.sin(rad) * bLen;
     let vx = Math.cos(rad) * speed;
     let vy = -Math.sin(rad) * speed;
-    const dots = 16 + (active.sightBonus || 0) * 5;
+    const dots = 18 + (active.sightBonus || 0) * 6;
     for (let i = 0; i < dots; i++) {
       vx += (state.wind || 0) * 0.45 * 0.04;
       vy += 560 * 0.04;
       px += vx * 0.04;
       py += vy * 0.04;
       if (i % 2 === 0) {
-        ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.15, 0.85 - i / (dots * 1.2))})`;
+        ctx.fillStyle = `rgba(255, 255, 255, ${Math.max(0.2, 0.9 - i / (dots * 1.15))})`;
         ctx.beginPath();
-        ctx.arc(px, py, 2.8, 0, Math.PI * 2);
+        ctx.arc(px, py, 3, 0, Math.PI * 2);
         ctx.fill();
       }
     }
   }
 
-  // Tanks
+  // Tanks + Active Turn Spotlight Ring
   (state.players || []).forEach(p => {
     if (p.hp <= 0) return;
+    if (active && active.idx === p.idx) {
+      ctx.save();
+      ctx.strokeStyle = 'rgba(250, 204, 21, 0.75)';
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      ctx.ellipse(p.x, p.y + 3, 28 * (p.scale || 1), 7, 0, 0, Math.PI * 2);
+      ctx.stroke();
+      ctx.restore();
+    }
+
     ctx.save();
     ctx.translate(p.x, p.y);
     ctx.rotate(p.slopeRad || 0);
@@ -485,29 +677,40 @@ export function renderBattlefieldScene(canvas, state) {
     if (p.shieldHp > 0) {
       ctx.save();
       ctx.strokeStyle = p.shieldColor || '#38bdf8';
-      ctx.fillStyle = 'rgba(56, 189, 248, 0.14)';
+      ctx.fillStyle = 'rgba(56, 189, 248, 0.16)';
       ctx.lineWidth = 2;
       ctx.beginPath();
-      ctx.arc(p.x, p.y - 8, 26 * (p.scale || 1), 0, Math.PI * 2);
+      ctx.arc(p.x, p.y - 10, 27 * (p.scale || 1), 0, Math.PI * 2);
       ctx.fill();
       ctx.stroke();
       ctx.restore();
     }
 
-    // HP & Name tag
+    // Crisp Name & HP Pill above tank
+    const barW = 46;
+    const hpRatio = Math.max(0, Math.min(1, p.hp / Math.max(1, p.maxHp || 100)));
     ctx.save();
+    ctx.translate(p.x, p.y - 36 * (p.scale || 1));
     ctx.font = 'bold 11px sans-serif';
     ctx.textAlign = 'center';
     ctx.fillStyle = '#ffffff';
-    ctx.fillText(`${p.name} (${Math.round(p.hp)})`, p.x, p.y - 34 * (p.scale || 1));
+    ctx.shadowColor = 'rgba(0,0,0,0.85)';
+    ctx.shadowBlur = 4;
+    ctx.fillText(`${p.name} (${Math.round(p.hp)})`, 0, -6);
+    ctx.shadowBlur = 0;
+
+    ctx.fillStyle = 'rgba(15, 23, 42, 0.75)';
+    ctx.fillRect(-barW / 2, -2, barW, 5);
+    ctx.fillStyle = hpRatio > 0.45 ? '#22c55e' : hpRatio > 0.2 ? '#eab308' : '#ef4444';
+    ctx.fillRect(-barW / 2, -2, barW * hpRatio, 5);
     ctx.restore();
   });
 
-  // Projectiles & trails
+  // Projectiles & Trails
   (state.projectiles || []).forEach(proj => {
     if (Array.isArray(proj.trail) && proj.trail.length > 1) {
       ctx.strokeStyle = proj.weap?.color || '#fef08a';
-      ctx.lineWidth = 2.5;
+      ctx.lineWidth = 3;
       ctx.beginPath();
       proj.trail.forEach((pt, idx) => {
         if (idx === 0) ctx.moveTo(pt.x, pt.y);
@@ -517,17 +720,17 @@ export function renderBattlefieldScene(canvas, state) {
     }
     ctx.fillStyle = proj.weap?.color || '#ef4444';
     ctx.beginPath();
-    ctx.arc(proj.x, proj.y, 4.5, 0, Math.PI * 2);
+    ctx.arc(proj.x, proj.y, 4.8, 0, Math.PI * 2);
     ctx.fill();
   });
 
-  // Explosions & Shockwaves
+  // Shockwaves & Explosions
   (state.shockwaves || []).forEach(sw => {
     const alpha = Math.max(0, sw.life / (sw.maxLife || 0.42));
     ctx.save();
     ctx.globalAlpha = alpha;
     ctx.strokeStyle = '#fef08a';
-    ctx.lineWidth = 2.5;
+    ctx.lineWidth = 3;
     ctx.beginPath();
     ctx.arc(sw.x, sw.y, sw.r, 0, Math.PI * 2);
     ctx.stroke();
@@ -539,7 +742,11 @@ export function renderBattlefieldScene(canvas, state) {
     const r = Math.max(4, ex.maxR * Math.sin(p * Math.PI));
     ctx.save();
     ctx.globalAlpha = Math.max(0, 1 - p);
-    ctx.fillStyle = ex.isDirt ? '#65a30d' : '#f97316';
+    const eg = ctx.createRadialGradient(ex.x, ex.y, 2, ex.x, ex.y, r);
+    eg.addColorStop(0, '#ffffff');
+    eg.addColorStop(0.4, ex.isDirt ? '#84cc16' : '#facc15');
+    eg.addColorStop(1, ex.isDirt ? '#3f6212' : '#ea580c');
+    ctx.fillStyle = eg;
     ctx.beginPath();
     ctx.arc(ex.x, ex.y, r, 0, Math.PI * 2);
     ctx.fill();
