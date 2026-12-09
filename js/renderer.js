@@ -1,4 +1,4 @@
-// js/renderer.js — PixiJS v8 Step 1 backdrop + full battlefield, tank, particle & bloom rendering
+// js/renderer.js — Step 1A: PixiJS v8 all-biome backdrop, erupting volcano lava, layered clouds & full renderer
 import { STAGE_W, STAGE_H } from './catalogs.js';
 
 export const sfx = {
@@ -79,7 +79,7 @@ export const sfx = {
   }
 };
 
-/* ==================== PIXIJS v8 BACKGROUND LAYER ==================== */
+/* ==================== PIXIJS v8 ALL-BIOME BACKDROP LAYER ==================== */
 const pixiBackdrop = {
   app: null,
   ready: false,
@@ -134,6 +134,201 @@ async function ensurePixiBackdrop(wrapEl) {
   }
 }
 
+function drawLayeredCloudPixi(gfx, c, t, biome, weather) {
+  const sc = c.scale || 1;
+  const cx = c.x;
+  const cy = c.y + Math.sin(t * 1.1 + cx * 0.01) * 2.5;
+  const isStormy = weather === 'rain';
+  const isVolcano = biome === 'volcano';
+  const isArctic = biome === 'arctic';
+  const isWarm = biome === 'desert' || biome === 'canyon';
+
+  const shadowCol = isStormy ? 0x1e293b : isVolcano ? 0x291514 : isArctic ? 0x1e3a5f : isWarm ? 0x78350f : 0x475569;
+  const bodyCol = isStormy ? 0x475569 : isVolcano ? 0x78554b : isArctic ? 0xdbeafe : isWarm ? 0xfde68a : 0xe2e8f0;
+  const crownCol = isStormy ? 0x94a3b8 : isVolcano ? 0xfdba74 : isArctic ? 0xffffff : isWarm ? 0xfffbeb : 0xffffff;
+
+  gfx.circle(cx - 25 * sc, cy + 5 * sc, 18 * sc);
+  gfx.circle(cx - 5 * sc, cy + 3 * sc, 24 * sc);
+  gfx.circle(cx + 17 * sc, cy + 4 * sc, 21 * sc);
+  gfx.circle(cx + 33 * sc, cy + 6 * sc, 14 * sc);
+  gfx.fill({ color: shadowCol, alpha: isStormy ? 0.58 : 0.36 });
+
+  gfx.circle(cx - 26 * sc, cy, 17 * sc);
+  gfx.circle(cx - 5 * sc, cy - 6 * sc, 23 * sc);
+  gfx.circle(cx + 16 * sc, cy - 3 * sc, 20 * sc);
+  gfx.circle(cx + 32 * sc, cy + 1 * sc, 13.5 * sc);
+  gfx.fill({ color: bodyCol, alpha: isStormy ? 0.62 : 0.54 });
+
+  gfx.circle(cx - 18 * sc, cy - 5 * sc, 12 * sc);
+  gfx.circle(cx - 2 * sc, cy - 11 * sc, 16 * sc);
+  gfx.circle(cx + 14 * sc, cy - 8 * sc, 13 * sc);
+  gfx.fill({ color: crownCol, alpha: isStormy ? 0.18 : 0.4 });
+}
+
+function renderVolcanoEruptionPixi(gfx, t, wind) {
+  const vx = STAGE_W * 0.68;
+  const baseY = 540;
+  const peakY = 232;
+
+  gfx.moveTo(vx - 410, baseY);
+  gfx.lineTo(vx - 190, 395);
+  gfx.lineTo(vx - 66, peakY);
+  gfx.lineTo(vx - 24, peakY + 14);
+  gfx.lineTo(vx + 24, peakY + 14);
+  gfx.lineTo(vx + 66, peakY);
+  gfx.lineTo(vx + 210, 405);
+  gfx.lineTo(vx + 430, baseY);
+  gfx.closePath();
+  gfx.fill({ color: 0x1c0d0c, alpha: 0.96 });
+
+  gfx.moveTo(vx - 395, baseY);
+  gfx.lineTo(vx - 66, peakY);
+  gfx.stroke({ color: 0xf97316, width: 2.5, alpha: 0.42 });
+
+  const pulse = 0.85 + 0.15 * Math.sin(t * 6.5);
+  gfx.ellipse(vx, peakY + 6, 46 * pulse, 12, 0, 0, Math.PI * 2);
+  gfx.fill({ color: 0xdc2626, alpha: 0.9 });
+  gfx.ellipse(vx, peakY + 5, 30 * pulse, 7.5, 0, 0, Math.PI * 2);
+  gfx.fill({ color: 0xf97316, alpha: 0.95 });
+  gfx.ellipse(vx, peakY + 4, 15 * pulse, 4, 0, 0, Math.PI * 2);
+  gfx.fill({ color: 0xfef08a, alpha: 0.95 });
+
+  const leftFlow = (t * 28) % 24;
+  gfx.moveTo(vx - 18, peakY + 8);
+  gfx.bezierCurveTo(
+    vx - 58, peakY + 68 + leftFlow * 0.4,
+    vx - 95, peakY + 132,
+    vx - 148, peakY + 215
+  );
+  gfx.stroke({ color: 0xea580c, width: 7, alpha: 0.82 });
+
+  gfx.moveTo(vx - 18, peakY + 8);
+  gfx.bezierCurveTo(
+    vx - 58, peakY + 68 + leftFlow * 0.4,
+    vx - 95, peakY + 132,
+    vx - 148, peakY + 215
+  );
+  gfx.stroke({ color: 0xfde047, width: 2.5, alpha: 0.88 });
+
+  const rightFlow = (t * 24) % 24;
+  gfx.moveTo(vx + 20, peakY + 8);
+  gfx.bezierCurveTo(
+    vx + 62, peakY + 75 + rightFlow * 0.4,
+    vx + 105, peakY + 145,
+    vx + 168, peakY + 235
+  );
+  gfx.stroke({ color: 0xea580c, width: 6.5, alpha: 0.78 });
+
+  gfx.moveTo(vx + 20, peakY + 8);
+  gfx.bezierCurveTo(
+    vx + 62, peakY + 75 + rightFlow * 0.4,
+    vx + 105, peakY + 145,
+    vx + 168, peakY + 235
+  );
+  gfx.stroke({ color: 0xfef08a, width: 2.2, alpha: 0.85 });
+
+  for (let b = 0; b < 9; b++) {
+    const phase = ((t * 0.65 + b * 0.13) % 1);
+    const spread = ((b - 4) * 34) + Math.sin(b * 2.1) * 16;
+    const arcX = vx + spread * phase + wind * phase * 0.8;
+    const arcY = (peakY + 2) - Math.sin(phase * Math.PI) * (95 + (b % 3) * 34) + phase * 55;
+    const r = Math.max(2, (5.5 - phase * 2.5) * (b % 2 === 0 ? 1.15 : 0.85));
+
+    gfx.circle(arcX, arcY, r + 4);
+    gfx.fill({ color: 0xf97316, alpha: 0.35 * (1 - phase * 0.7) });
+    gfx.circle(arcX, arcY, r);
+    gfx.fill({ color: phase < 0.45 ? 0xfef08a : 0xfb923c, alpha: 1 - phase * 0.5 });
+  }
+
+  for (let i = 0; i < 8; i++) {
+    const p = ((t * 0.2 + i / 8) % 1);
+    const px = vx + Math.sin(t * 1.5 + i * 1.3) * 22 + p * wind * 2.2;
+    const py = peakY - 12 - p * 180;
+    const rad = 18 + p * 44;
+    gfx.circle(px, py, rad);
+    gfx.fill({ color: i % 2 === 0 ? 0x292524 : 0x44403c, alpha: 0.38 * (1 - p) });
+  }
+}
+
+function renderBiomeBackdropDetailsPixi(gfx, biome, t, wind) {
+  if (biome === 'volcano') {
+    renderVolcanoEruptionPixi(gfx, t, wind);
+    return;
+  }
+
+  if (biome === 'mountains') {
+    // Snow-capped alpine peaks in background
+    const peaks = [
+      { cx: STAGE_W * 0.24, base: 520, top: 245, halfW: 230, col: 0x1e3a5f },
+      { cx: STAGE_W * 0.62, base: 520, top: 215, halfW: 270, col: 0x172554 }
+    ];
+    peaks.forEach(pk => {
+      gfx.moveTo(pk.cx - pk.halfW, pk.base);
+      gfx.lineTo(pk.cx, pk.top);
+      gfx.lineTo(pk.cx + pk.halfW, pk.base);
+      gfx.closePath();
+      gfx.fill({ color: pk.col, alpha: 0.48 });
+
+      const capH = 54;
+      const capW = pk.halfW * (capH / (pk.base - pk.top));
+      gfx.moveTo(pk.cx - capW, pk.top + capH);
+      gfx.lineTo(pk.cx, pk.top);
+      gfx.lineTo(pk.cx + capW, pk.top + capH);
+      gfx.lineTo(pk.cx + capW * 0.45, pk.top + capH - 8);
+      gfx.lineTo(pk.cx, pk.top + capH + 5);
+      gfx.lineTo(pk.cx - capW * 0.45, pk.top + capH - 8);
+      gfx.closePath();
+      gfx.fill({ color: 0xf8fafc, alpha: 0.52 });
+    });
+  } else if (biome === 'desert') {
+    // Distant mesas & sun-baked dunes
+    gfx.moveTo(0, STAGE_H);
+    for (let x = 0; x <= STAGE_W; x += 40) {
+      const dy = 435 + Math.sin(x * 0.0032 + 0.7) * 34;
+      gfx.lineTo(x, dy);
+    }
+    gfx.lineTo(STAGE_W, STAGE_H);
+    gfx.closePath();
+    gfx.fill({ color: 0xb45309, alpha: 0.34 });
+
+    gfx.roundRect(STAGE_W * 0.66, 330, 175, 110, 8);
+    gfx.fill({ color: 0x92400e, alpha: 0.42 });
+  } else if (biome === 'canyon') {
+    // Stepped canyon cliffs & arches
+    for (let s = 0; s < 4; s++) {
+      const sx = STAGE_W * (0.16 + s * 0.22);
+      const sy = 310 + (s % 2) * 35;
+      gfx.roundRect(sx, sy, 145, 210, 6);
+      gfx.fill({ color: s % 2 === 0 ? 0x9a3412 : 0x7c2d12, alpha: 0.36 });
+    }
+  } else if (biome === 'arctic') {
+    // Glacial spires & ice ridges
+    const iceSpikes = [
+      { cx: STAGE_W * 0.22, top: 270, w: 120 },
+      { cx: STAGE_W * 0.48, top: 245, w: 150 },
+      { cx: STAGE_W * 0.78, top: 280, w: 135 }
+    ];
+    iceSpikes.forEach(sp => {
+      gfx.moveTo(sp.cx - sp.w, 510);
+      gfx.lineTo(sp.cx - sp.w * 0.25, sp.top + 28);
+      gfx.lineTo(sp.cx + sp.w * 0.12, sp.top);
+      gfx.lineTo(sp.cx + sp.w, 510);
+      gfx.closePath();
+      gfx.fill({ color: 0xbae6fd, alpha: 0.28 });
+    });
+  } else if (biome === 'forest') {
+    // Layered evergreen ridge silhouette
+    gfx.moveTo(0, STAGE_H);
+    for (let x = 0; x <= STAGE_W; x += 28) {
+      const fy = 425 + Math.sin(x * 0.0055 + 1.1) * 36 + Math.sin(x * 0.035 + t * 0.4) * 5;
+      gfx.lineTo(x, fy);
+    }
+    gfx.lineTo(STAGE_W, STAGE_H);
+    gfx.closePath();
+    gfx.fill({ color: 0x14532d, alpha: 0.34 });
+  }
+}
+
 function renderPixiBackdropLayer(canvas, state, t, wind) {
   const wrap = canvas?.parentElement;
   if (!window.PIXI || !wrap) return false;
@@ -147,21 +342,32 @@ function renderPixiBackdropLayer(canvas, state, t, wind) {
 
   gfx.clear();
 
-  const skyHex = state.biome === 'volcano'
+  const biome = state.biome || 'forest';
+  const weather = state.weather || 'sun';
+
+  const skyHex = biome === 'volcano'
     ? 0x3b090b
-    : state.biome === 'arctic'
+    : biome === 'arctic'
       ? 0x07294d
-      : (state.biome === 'desert' || state.biome === 'canyon')
+      : (biome === 'desert' || biome === 'canyon')
         ? 0x5c1d3d
-        : 0x102f63;
+        : weather === 'rain'
+          ? 0x0f2544
+          : 0x102f63;
   gfx.rect(0, 0, STAGE_W, STAGE_H);
   gfx.fill({ color: skyHex });
 
   if (typeof state.sunX === 'number') {
-    gfx.circle(state.sunX, 115, 150);
-    gfx.fill({ color: state.biome === 'volcano' ? 0xfb923c : 0xfde047, alpha: 0.16 });
-    gfx.circle(state.sunX, 115, 42);
-    gfx.fill({ color: 0xfffbeb, alpha: 0.42 });
+    const sunCol = biome === 'volcano' ? 0xfb923c : (biome === 'desert' || biome === 'canyon') ? 0xfbbf24 : 0xfde047;
+    const dim = weather === 'rain' ? 0.5 : 1.0;
+    gfx.circle(state.sunX, 115, 175);
+    gfx.fill({ color: sunCol, alpha: 0.06 * dim });
+    gfx.circle(state.sunX, 115, 115);
+    gfx.fill({ color: sunCol, alpha: 0.11 * dim });
+    gfx.circle(state.sunX, 115, 62);
+    gfx.fill({ color: sunCol, alpha: 0.2 * dim });
+    gfx.circle(state.sunX, 115, 28);
+    gfx.fill({ color: 0xfffbeb, alpha: 0.55 * dim });
   }
 
   gfx.moveTo(0, STAGE_H);
@@ -171,32 +377,9 @@ function renderPixiBackdropLayer(canvas, state, t, wind) {
   }
   gfx.lineTo(STAGE_W, STAGE_H);
   gfx.closePath();
-  gfx.fill({ color: state.biome === 'volcano' ? 0x5c1c16 : 0x1e3a5f, alpha: 0.34 });
+  gfx.fill({ color: biome === 'volcano' ? 0x5c1c16 : 0x1e3a5f, alpha: 0.34 });
 
-  if (state.biome === 'volcano') {
-    const vx = STAGE_W * 0.68;
-    const baseY = 540;
-    const peakY = 235;
-    gfx.moveTo(vx - 390, baseY);
-    gfx.lineTo(vx - 62, peakY);
-    gfx.lineTo(vx - 18, peakY + 14);
-    gfx.lineTo(vx + 22, peakY + 12);
-    gfx.lineTo(vx + 64, peakY);
-    gfx.lineTo(vx + 410, baseY);
-    gfx.closePath();
-    gfx.fill({ color: 0x24110f, alpha: 0.92 });
-
-    gfx.circle(vx, peakY - 6, 48);
-    gfx.fill({ color: 0xf97316, alpha: 0.35 });
-
-    for (let i = 0; i < 7; i++) {
-      const p = ((t * 0.22 + i / 7) % 1);
-      const px = vx + Math.sin(t * 1.4 + i) * 18 + p * wind * 2.0;
-      const py = peakY - 10 - p * 175;
-      gfx.circle(px, py, 16 + p * 36);
-      gfx.fill({ color: 0x292524, alpha: 0.34 * (1 - p) });
-    }
-  }
+  renderBiomeBackdropDetailsPixi(gfx, biome, t, wind);
 
   gfx.moveTo(0, STAGE_H);
   for (let x = 0; x <= STAGE_W; x += 32) {
@@ -205,15 +388,10 @@ function renderPixiBackdropLayer(canvas, state, t, wind) {
   }
   gfx.lineTo(STAGE_W, STAGE_H);
   gfx.closePath();
-  gfx.fill({ color: state.biome === 'volcano' ? 0x29100e : 0x0f2240, alpha: 0.5 });
+  gfx.fill({ color: biome === 'volcano' ? 0x29100e : 0x0f2240, alpha: 0.5 });
 
   (state.clouds || []).forEach(c => {
-    const sc = c.scale || 1;
-    gfx.circle(c.x - 22 * sc, c.y, 17 * sc);
-    gfx.circle(c.x - 4 * sc, c.y - 6 * sc, 22 * sc);
-    gfx.circle(c.x + 16 * sc, c.y - 3 * sc, 19 * sc);
-    gfx.circle(c.x + 30 * sc, c.y + 1 * sc, 14 * sc);
-    gfx.fill({ color: 0xf8fafc, alpha: 0.25 });
+    drawLayeredCloudPixi(gfx, c, t, biome, weather);
   });
 
   app.render();
