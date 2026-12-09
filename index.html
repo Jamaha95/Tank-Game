@@ -2,669 +2,788 @@
 <html lang="en">
 <head>
   <meta charset="UTF-8" />
-  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <meta name="theme-color" content="#0f172a" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no, viewport-fit=cover" />
+  <meta name="theme-color" content="#070d19" />
+  <meta name="mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-capable" content="yes" />
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent" />
+  <title>TANKS — HD 2.5D Artillery Arena</title>
   <link rel="manifest" href="./manifest.json" />
-  <title>TANKS — Online &amp; Local Artillery</title>
-  <script src="https://cdn.jsdelivr.net/npm/@tailwindcss/browser@4"></script>
+  <script src="https://cdn.tailwindcss.com"></script>
   <script src="https://cdn.jsdelivr.net/npm/pixi.js@8.16.0/dist/pixi.min.js"></script>
   <link rel="stylesheet" href="./style.css" />
 </head>
-<body class="bg-slate-950 text-slate-100 select-none overflow-x-hidden min-h-dvh flex flex-col">
+<body class="bg-[#070d19] text-slate-100">
+  <div id="app" class="relative w-full h-full overflow-hidden">
 
-  <div id="toast-banner" class="hidden fixed top-4 left-1/2 -translate-x-1/2 z-[120] bg-slate-900/95 border border-amber-400/70 text-amber-200 font-bold text-xs sm:text-sm px-4 py-2 rounded-full shadow-2xl pointer-events-none text-center max-w-[92vw]"></div>
+    <!-- ==================== 1. FULL-SCREEN MOBILE DIORAMA TITLE SCREEN ==================== -->
+    <section id="title-screen" class="relative w-full h-full flex flex-col justify-between p-3 sm:p-5 overflow-hidden">
+      <canvas id="title-bg-canvas" class="fixed inset-0 w-full h-full pointer-events-none"></canvas>
 
-  <header class="w-full px-3 sm:px-6 py-2.5 flex flex-wrap items-center justify-between gap-2 bg-slate-900/80 border-b border-slate-800/90 backdrop-blur-md z-30">
-    <div class="flex items-center gap-2.5">
-      <div class="w-8 h-8 rounded-lg bg-gradient-to-br from-emerald-500 to-lime-600 flex items-center justify-center font-black text-slate-950 shadow">T</div>
-      <span class="font-black tracking-wider text-sm sm:text-base text-white">TANKS</span>
-      <span class="hidden md:inline-block text-[11px] font-semibold text-slate-400 uppercase tracking-widest">Artillery Arena</span>
-    </div>
-    <div class="flex items-center gap-1.5 sm:gap-2">
-      <button id="btn-sound" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 cursor-pointer">🔊 Sound</button>
-      <button id="btn-fullscreen" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 cursor-pointer">⛶ Fullscreen</button>
-      <button id="btn-help" type="button" class="px-2.5 py-1.5 rounded-lg bg-amber-500/20 hover:bg-amber-500/30 text-xs font-bold text-amber-300 border border-amber-400/40 cursor-pointer">? How to Play</button>
-    </div>
-  </header>
-
-  <main class="flex-1 relative flex flex-col">
-
-    <!-- ==================== 1. TITLE SCREEN ==================== -->
-    <section id="title-screen" class="relative flex-1 flex flex-col items-center justify-center px-4 py-6 overflow-hidden">
-      <canvas id="title-bg-canvas" class="absolute inset-0 w-full h-full pointer-events-none"></canvas>
-
-      <div class="relative z-10 w-full max-w-xl flex flex-col items-center text-center space-y-4">
-        <div class="w-full max-w-md rounded-2xl bg-slate-950/75 backdrop-blur-md border border-white/15 px-4 py-3 shadow-2xl text-left space-y-2">
-          <div class="flex items-center justify-between gap-2">
-            <div class="flex items-center gap-2 min-w-0">
-              <span id="cmd-color-dot" class="w-3.5 h-3.5 rounded-full border border-white/70 shrink-0"></span>
-              <span id="cmd-display-name" class="font-black text-sm text-white truncate">Player 1</span>
-              <span id="cmd-auth-badge" class="px-1.5 py-0.5 rounded bg-slate-800 border border-slate-600 text-[9.5px] font-black text-slate-300 shrink-0">🔓 GUEST</span>
-              <span id="cmd-rank-badge" class="px-2 py-0.5 rounded-full bg-amber-500/20 border border-amber-400/50 text-[10px] font-black text-amber-300 shrink-0">Cadet</span>
+      <header class="relative z-10 w-full max-w-6xl mx-auto flex flex-wrap items-center justify-between gap-2">
+        <div class="glass-hud-pill flex items-center gap-2.5 px-3 py-1.5 rounded-2xl">
+          <span id="cmd-color-dot" class="w-6 h-6 rounded-full border-2 border-white/80 shadow shrink-0" style="background:#16a34a"></span>
+          <div class="min-w-0">
+            <div class="flex items-center gap-1.5">
+              <span id="cmd-display-name" class="font-black text-xs sm:text-sm text-white truncate max-w-[110px]">Player 1</span>
+              <span id="cmd-auth-badge" class="px-1.5 py-0.5 rounded bg-lime-500/25 border border-lime-400/50 text-lime-200 text-[9px] font-black">🔓 GUEST</span>
+              <span id="cmd-rank-badge" class="hidden sm:inline-block px-1.5 py-0.5 rounded bg-amber-400/20 border border-amber-300/40 text-amber-200 text-[9px] font-black">Private</span>
             </div>
-            <div class="flex items-center gap-1.5 shrink-0">
-              <button id="btn-open-auth" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-black cursor-pointer shadow">🔑 Account</button>
-              <button id="btn-logout-account" type="button" class="hidden px-2 py-1 rounded-lg bg-slate-800 hover:bg-red-700 text-slate-200 text-[11px] font-black border border-slate-600 cursor-pointer" title="Log out">Out</button>
+            <div id="cmd-career-line" class="text-[10px] font-extrabold text-lime-300">
+              $20,000 · 0 Wins · 0 Kills
             </div>
           </div>
-
-          <div class="flex flex-wrap items-center justify-between gap-2 text-[11px] font-bold text-slate-300">
-            <span id="cmd-career-line">$20,000 · 0 Wins · 0 Kills</span>
-            <span id="cmd-league-badge" class="text-amber-300 font-black">🥉 Bronze · 0 🏆</span>
-          </div>
-
-          <div class="flex items-center justify-between gap-2 pt-1.5 border-t border-white/10 text-xs">
-            <div class="flex items-center gap-1.5 flex-wrap">
-              <button id="btn-open-hangar" type="button" class="px-2.5 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-[11px] font-black cursor-pointer shadow">🎨 Tank Hangar</button>
-              <button id="btn-open-bounties" type="button" class="px-2.5 py-1 rounded-lg bg-amber-500/25 hover:bg-amber-500/35 text-amber-200 border border-amber-400/40 text-[11px] font-black cursor-pointer">🎯 Bounties &amp; Medals</button>
-              <button id="btn-open-trophy" type="button" class="px-2.5 py-1 rounded-lg bg-purple-500/25 hover:bg-purple-500/35 text-purple-200 border border-purple-400/40 text-[11px] font-black cursor-pointer">🏆 Trophy Road</button>
-              <span id="cmd-chassis-label" class="font-extrabold text-amber-300 text-[11px] ml-0.5">M26 Pershing</span>
-            </div>
-            <span id="cmd-cash-label" class="font-mono font-bold text-emerald-400 text-[11px] shrink-0">Log in to protect</span>
-          </div>
-
-          <div id="saved-profiles-bar" class="flex flex-wrap items-center gap-1.5 pt-1"></div>
+          <button id="btn-open-auth" type="button" class="ml-1 px-2.5 py-1 rounded-xl bg-lime-500 hover:bg-lime-400 text-slate-950 text-[10.5px] font-black cursor-pointer shadow">
+            🔐 Login
+          </button>
+          <button id="btn-logout-account" type="button" class="hidden px-2 py-1 rounded-xl bg-red-600 hover:bg-red-500 text-white text-[10px] font-black cursor-pointer">
+            Out
+          </button>
         </div>
 
-        <div class="relative inline-flex flex-col items-center">
-          <canvas id="title-mini-tank" width="180" height="84" class="mb-1 drop-shadow-lg"></canvas>
-          <h1 class="title-logo-text text-6xl sm:text-8xl font-black tracking-tight leading-none select-none">TANKS</h1>
+        <div class="flex items-center gap-1.5 sm:gap-2 flex-wrap">
+          <button id="btn-open-trophy" type="button" class="glass-hud-pill hover:brightness-110 px-3 py-1.5 rounded-2xl flex items-center gap-1.5 cursor-pointer">
+            <span id="cmd-league-badge" class="text-xs font-black text-amber-300">🥉 0 🏆</span>
+            <span class="text-[9.5px] font-extrabold text-white/75 hidden sm:inline">TROPHY ROAD</span>
+          </button>
+          <button id="btn-open-bounties" type="button" class="glass-hud-pill hover:brightness-110 px-3 py-1.5 rounded-2xl text-xs font-black text-lime-200 cursor-pointer">
+            🎖️ Bounties
+          </button>
+          <button id="btn-sound" type="button" class="glass-hud-pill hover:brightness-110 px-3 py-1.5 rounded-2xl text-xs font-black text-white cursor-pointer">
+            🔊 Sound
+          </button>
+          <button id="btn-fullscreen" type="button" class="glass-hud-pill hover:brightness-110 px-3 py-1.5 rounded-2xl text-xs font-black text-white cursor-pointer">
+            ⛶
+          </button>
+          <button id="btn-help" type="button" class="glass-hud-pill hover:brightness-110 px-3 py-1.5 rounded-2xl text-xs font-black text-white cursor-pointer">
+            ?
+          </button>
         </div>
+      </header>
 
-        <div class="w-full max-w-sm flex flex-col gap-3 pt-1">
-          <button id="btn-mode-create-online" type="button" class="ui-cta-btn w-full py-3.5 text-2xl sm:text-3xl tracking-wider cursor-pointer">CREATE ONLINE LOBBY</button>
-          <button id="btn-mode-browse-online" type="button" class="ui-cta-btn w-full py-3.5 text-2xl sm:text-3xl tracking-wider cursor-pointer">JOIN ONLINE LOBBY</button>
-          <button id="btn-mode-local" type="button" class="ui-cta-btn w-full py-3.5 text-2xl sm:text-3xl tracking-wider cursor-pointer">LOCAL / VS CPU</button>
+      <div class="relative z-10 w-full max-w-5xl mx-auto flex flex-col items-center justify-center my-auto text-center pointer-events-none">
+        <div class="inline-flex items-center gap-2 px-3 py-0.5 rounded-full bg-slate-950/65 backdrop-blur-sm border border-amber-400/35 text-[10px] font-black tracking-widest text-amber-300 mb-1">
+          <span>★ SEASON 1: IRON &amp; THUNDER ★</span>
+        </div>
+        <h1 class="tanks-logo text-6xl sm:text-8xl leading-none select-none">TANKS</h1>
+        <p class="text-[11px] sm:text-xs font-black tracking-[0.22em] text-white drop-shadow-[0_2px_4px_rgba(0,0,0,0.9)] mt-1">
+          HD 2.5D ARTILLERY ARENA
+        </p>
+
+        <div class="pointer-events-auto mt-3 flex flex-col items-center">
+          <div class="relative rounded-2xl overflow-hidden border-2 border-amber-300/45 shadow-2xl bg-slate-950/60">
+            <canvas id="title-mini-tank" width="220" height="96" class="block"></canvas>
+            <div class="px-3 py-1 bg-slate-950/85 border-t border-white/15 flex items-center justify-between gap-3 text-[10.5px] font-black">
+              <span id="cmd-chassis-label" class="text-lime-300">M-26 Standard</span>
+              <span id="cmd-cash-label" class="text-slate-300">Guest Mode</span>
+            </div>
+          </div>
+
+          <div id="saved-profiles-bar" class="flex items-center justify-center gap-1.5 flex-wrap mt-2"></div>
         </div>
       </div>
+
+      <footer class="relative z-10 w-full max-w-4xl mx-auto flex flex-col gap-2">
+        <div class="grid grid-cols-2 sm:grid-cols-4 gap-2.5">
+          <button id="btn-open-hangar" type="button" class="brawl-btn brawl-btn-blue py-3 px-3 flex flex-col items-center justify-center cursor-pointer">
+            <span class="text-xl leading-none">🎨</span>
+            <span class="font-['Impact','Arial_Black',sans-serif] text-lg tracking-wider mt-0.5">HANGAR</span>
+            <span class="text-[9.5px] font-extrabold opacity-90">9 Tanks &amp; Overclock</span>
+          </button>
+
+          <button id="btn-mode-browse-online" type="button" class="brawl-btn brawl-btn-purple py-3 px-3 flex flex-col items-center justify-center cursor-pointer">
+            <span class="text-xl leading-none">🔍</span>
+            <span class="font-['Impact','Arial_Black',sans-serif] text-lg tracking-wider mt-0.5">JOIN LOBBY</span>
+            <span class="text-[9.5px] font-extrabold opacity-90">Live Rooms &amp; Codes</span>
+          </button>
+
+          <button id="btn-mode-create-online" type="button" class="brawl-btn brawl-btn-green py-3 px-3 flex flex-col items-center justify-center cursor-pointer">
+            <span class="text-xl leading-none">🌐</span>
+            <span class="font-['Impact','Arial_Black',sans-serif] text-lg tracking-wider mt-0.5">HOST ONLINE</span>
+            <span class="text-[9.5px] font-extrabold opacity-90">Create 2–5P Room</span>
+          </button>
+
+          <button id="btn-mode-local" type="button" class="brawl-btn brawl-btn-gold py-3 px-3 flex flex-col items-center justify-center cursor-pointer">
+            <span class="text-xl leading-none">⚔️</span>
+            <span class="font-['Impact','Arial_Black',sans-serif] text-xl tracking-wider mt-0.5">BATTLE!</span>
+            <span class="text-[9.5px] font-extrabold opacity-90">Solo vs CPU / Local</span>
+          </button>
+        </div>
+
+        <div class="hidden sm:flex items-center justify-center gap-5 text-[10.5px] font-extrabold text-slate-200 drop-shadow">
+          <span>⌨️ <b>◄/►</b> Drive</span>
+          <span>🎯 <b>▲/▼</b> Aim</span>
+          <span>⚡ <b>PgUp/PgDn</b> Power</span>
+          <span>🚀 <b>Q/W</b> Weapon</span>
+          <span>💥 <b>SPACE</b> or Drag Tank to Fire</span>
+        </div>
+      </footer>
     </section>
 
-    <!-- ==================== 2. PUBLIC LOBBY BROWSER & CODE JOIN ==================== -->
-    <section id="browser-screen" class="hidden flex-1 flex flex-col items-center justify-center px-4 py-6">
-      <div class="w-full max-w-2xl bg-slate-900/90 border border-slate-700/80 rounded-2xl p-4 sm:p-6 shadow-2xl space-y-5">
-        <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <!-- ==================== 2. LIVE PUBLIC LOBBIES BROWSER ==================== -->
+    <section id="browser-screen" class="hidden arena-backdrop relative w-full h-full flex flex-col items-center p-3 sm:p-5 overflow-y-auto">
+      <div class="w-full max-w-3xl flex flex-col gap-3.5 my-auto">
+        <div class="arena-panel p-4 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-xl sm:text-2xl font-black text-white">Online Lobbies</h2>
-            <p id="browser-scan-status" class="text-xs text-slate-400">Scanning live lobbies...</p>
+            <h2 class="font-['Impact','Arial_Black',sans-serif] text-2xl sm:text-3xl text-amber-300 tracking-wide leading-none">JOIN / BROWSE LOBBIES</h2>
+            <p class="text-[11px] font-bold text-slate-300 mt-1">JOIN A LIVE PUBLIC ROOM OR ENTER A 5-LETTER CODE</p>
+          </div>
+          <button id="btn-browser-back" type="button" class="ui-pill-btn px-4 py-1.5 text-xs cursor-pointer">← Back</button>
+        </div>
+
+        <div class="arena-panel p-4 flex flex-col sm:flex-row sm:items-center justify-between gap-3">
+          <div>
+            <h3 class="font-['Impact','Arial_Black',sans-serif] text-xl text-white tracking-wide">JOIN BY ROOM CODE</h3>
+            <p class="text-[11px] font-semibold text-slate-300">Enter the 5-letter code shared by the lobby host.</p>
           </div>
           <div class="flex items-center gap-2">
-            <button id="btn-browser-refresh" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-sky-300 border border-slate-700 cursor-pointer">🔄 Refresh</button>
-            <button id="btn-browser-back" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 cursor-pointer">← Back</button>
+            <input id="browser-code-input" type="text" maxlength="5" placeholder="ABCDE"
+              class="w-32 bg-slate-950 border-2 border-amber-400/50 rounded-xl px-3 py-2 text-center font-mono font-black text-base text-amber-300 tracking-widest uppercase outline-none focus:border-amber-300" />
+            <button id="btn-browser-join-code" type="button" class="ui-cta-btn px-5 py-2 text-lg tracking-wider cursor-pointer">
+              JOIN CODE
+            </button>
           </div>
         </div>
 
-        <div class="bg-slate-950/70 border border-slate-800 rounded-xl p-3.5 flex flex-col sm:flex-row items-stretch sm:items-center gap-2.5">
-          <div class="flex-1">
-            <label for="browser-code-input" class="block text-[11px] font-extrabold uppercase tracking-wider text-amber-300 mb-1">Have a Private Room Code?</label>
-            <input id="browser-code-input" type="text" maxlength="5" placeholder="ENTER 5-LETTER CODE" class="w-full bg-slate-900 border border-slate-700 focus:border-amber-400 rounded-lg px-3 py-2 font-mono font-black text-base tracking-[0.25em] text-white uppercase outline-none" />
+        <div class="arena-panel p-4 flex flex-col gap-3">
+          <div class="flex flex-wrap items-center justify-between gap-2">
+            <div>
+              <h3 class="font-['Impact','Arial_Black',sans-serif] text-xl text-white tracking-wide">ACTIVE PUBLIC LOBBIES</h3>
+              <p id="browser-scan-status" class="text-[11px] font-semibold text-sky-300">Scanning live lobbies...</p>
+            </div>
+            <button id="btn-browser-refresh" type="button" class="ui-pill-btn px-4 py-1.5 text-xs cursor-pointer">🔄 Refresh</button>
           </div>
-          <button id="btn-browser-join-code" type="button" class="ui-cta-btn px-6 py-2.5 text-xl tracking-wider cursor-pointer sm:self-end">JOIN BY CODE</button>
-        </div>
-
-        <div class="space-y-2">
-          <div class="flex items-center justify-between text-xs font-bold text-slate-400 px-1">
-            <span>PUBLIC LOBBIES</span>
-            <span>Up to 5 Players</span>
-          </div>
-          <div id="public-lobbies-list" class="space-y-2 max-h-64 overflow-y-auto pr-1"></div>
+          <div id="public-lobbies-list" class="flex flex-col gap-2 min-h-[120px]"></div>
         </div>
       </div>
     </section>
 
     <!-- ==================== 3. ONLINE MULTIPLAYER LOBBY ROOM ==================== -->
-    <section id="lobby-screen" class="hidden flex-1 flex flex-col items-center justify-center px-4 py-5">
-      <div class="w-full max-w-3xl bg-slate-900/90 border border-slate-700/80 rounded-2xl p-4 sm:p-6 shadow-2xl space-y-5">
-        <div class="flex flex-wrap items-center justify-between gap-3 border-b border-slate-800 pb-3.5">
-          <div>
-            <div class="flex items-center gap-2">
-              <h2 class="text-xl sm:text-2xl font-black text-white">Online Lobby</h2>
-              <span id="lobby-status-pill" class="px-2.5 py-0.5 rounded-full text-[11px] font-extrabold bg-emerald-500/20 text-emerald-300 border border-emerald-500/40">Connected</span>
+    <section id="lobby-screen" class="hidden arena-backdrop relative w-full h-full flex flex-col items-center p-3 sm:p-5 overflow-y-auto">
+      <div class="w-full max-w-4xl flex flex-col gap-3 my-auto">
+        <div class="arena-panel p-3.5 flex flex-wrap items-center justify-between gap-2.5">
+          <div class="flex flex-wrap items-center gap-2.5">
+            <h2 class="font-['Impact','Arial_Black',sans-serif] text-2xl sm:text-3xl text-amber-300 tracking-wide leading-none">ONLINE LOBBY ROOM</h2>
+            <div class="flex items-center gap-1.5">
+              <span class="text-[11px] font-black text-slate-300">CODE:</span>
+              <span id="lobby-code-display" class="px-3 py-1 rounded-lg bg-slate-950 border border-amber-400/40 text-amber-300 font-mono font-black text-sm tracking-widest">-----</span>
+              <button id="btn-lobby-copy" type="button" class="px-3 py-1 rounded-lg bg-emerald-600 hover:bg-emerald-500 text-white text-xs font-black cursor-pointer">
+                📋 Copy Link
+              </button>
             </div>
-            <p class="text-xs text-slate-400 mt-0.5">Share the room code or invite link with friends in any browser or device.</p>
           </div>
-          <button id="btn-lobby-leave" type="button" class="px-3 py-1.5 rounded-xl bg-red-500/15 hover:bg-red-500/25 text-xs font-bold text-red-300 border border-red-500/40 cursor-pointer">Leave Lobby</button>
+          <div class="flex flex-wrap items-center gap-2">
+            <span id="lobby-status-pill" class="px-3 py-1 rounded-full bg-slate-800 border border-slate-600 text-xs font-black text-amber-200">
+              ⏳ Connecting...
+            </span>
+            <button id="btn-lobby-leave" type="button" class="px-3.5 py-1.5 rounded-lg bg-red-600 hover:bg-red-500 text-white text-xs font-black cursor-pointer">
+              ← Leave Lobby
+            </button>
+          </div>
         </div>
 
-        <div class="bg-slate-950/80 border border-amber-400/30 rounded-xl p-3.5 flex flex-wrap items-center justify-between gap-3">
-          <div>
-            <div class="text-[11px] font-extrabold uppercase tracking-wider text-amber-300">Room Code</div>
-            <div id="lobby-code-display" class="font-mono font-black text-2xl sm:text-3xl tracking-[0.22em] text-white">-----</div>
-          </div>
-          <div class="flex items-center gap-2">
-            <button id="btn-lobby-hangar" type="button" class="px-3.5 py-2 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-xs font-black text-white cursor-pointer">🎨 My Tank</button>
-            <button id="btn-lobby-copy" type="button" class="px-3.5 py-2 rounded-xl bg-amber-500 hover:bg-amber-400 text-xs font-black text-slate-950 cursor-pointer">📋 Copy Invite Link</button>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Players (<span id="lobby-count-badge">1</span>/5)</span>
-              <button id="btn-lobby-add-cpu" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-sky-300 border border-slate-700 cursor-pointer">+ Add CPU</button>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="arena-panel p-3.5 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <div>
+                <h3 class="font-['Impact','Arial_Black',sans-serif] text-xl text-white tracking-wide leading-none">LOBBY COMMANDERS</h3>
+                <p class="text-[10px] font-bold text-slate-300 mt-1">2–5 PLAYERS · HOST CONTROLS CPU SLOTS</p>
+              </div>
+              <div class="flex items-center gap-2">
+                <button id="btn-lobby-add-cpu" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-black cursor-pointer">
+                  + Add CPU
+                </button>
+                <span id="lobby-count-badge" class="w-7 h-7 rounded-full bg-slate-800 border border-amber-400/50 text-amber-300 flex items-center justify-center font-black text-xs">1</span>
+              </div>
             </div>
-            <div id="lobby-roster-list" class="space-y-2"></div>
-            <div id="lobby-public-row" class="pt-2 border-t border-slate-800/80 flex items-center justify-between text-xs">
-              <label for="lobby-public-toggle" class="font-bold text-slate-300 flex items-center gap-2 cursor-pointer">
-                <input id="lobby-public-toggle" type="checkbox" checked class="accent-emerald-500 w-4 h-4 rounded cursor-pointer" />
-                <span>List in Public Lobby Browser</span>
+            <div id="lobby-roster-list" class="flex flex-col gap-2 min-h-[140px]"></div>
+            <div id="lobby-guest-note" class="hidden text-[11px] font-semibold bg-slate-800/80 border border-sky-400/30 rounded-xl px-3 py-2 text-sky-200">
+              Connected to Host's lobby! You can customize your tank below while the Host sets up CPUs and terrain.
+            </div>
+          </div>
+
+          <div class="arena-panel p-3.5 flex flex-col justify-between gap-2.5">
+            <div class="space-y-2.5">
+              <h3 class="font-['Impact','Arial_Black',sans-serif] text-xl text-white tracking-wide leading-none">MAP &amp; MATCH SETTINGS</h3>
+              <div>
+                <div class="text-[10.5px] font-black text-slate-300 mb-1.5">TERRAIN TYPE (6 MAPS + RANDOM)</div>
+                <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px] font-bold text-slate-100">
+                  <label class="flex items-center gap-1.5 cursor-pointer p-1.5 rounded-lg bg-slate-800/80 border border-slate-600/50 hover:border-amber-400/60">
+                    <input type="radio" name="lobby-terrain" value="forest" class="accent-amber-400 w-3.5 h-3.5" />
+                    <span>🌲 FOREST</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer p-1.5 rounded-lg bg-slate-800/80 border border-slate-600/50 hover:border-amber-400/60">
+                    <input type="radio" name="lobby-terrain" value="mountains" class="accent-amber-400 w-3.5 h-3.5" />
+                    <span>🏔️ MOUNTAINS</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer p-1.5 rounded-lg bg-slate-800/80 border border-slate-600/50 hover:border-amber-400/60">
+                    <input type="radio" name="lobby-terrain" value="desert" class="accent-amber-400 w-3.5 h-3.5" />
+                    <span>🏜️ DESERT</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer p-1.5 rounded-lg bg-slate-800/80 border border-slate-600/50 hover:border-amber-400/60">
+                    <input type="radio" name="lobby-terrain" value="volcano" class="accent-amber-400 w-3.5 h-3.5" />
+                    <span>🌋 VOLCANO</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer p-1.5 rounded-lg bg-slate-800/80 border border-slate-600/50 hover:border-amber-400/60">
+                    <input type="radio" name="lobby-terrain" value="arctic" class="accent-amber-400 w-3.5 h-3.5" />
+                    <span>🌌 ARCTIC</span>
+                  </label>
+                  <label class="flex items-center gap-1.5 cursor-pointer p-1.5 rounded-lg bg-slate-800/80 border border-slate-600/50 hover:border-amber-400/60">
+                    <input type="radio" name="lobby-terrain" value="canyon" class="accent-amber-400 w-3.5 h-3.5" />
+                    <span>🏜️ CANYON</span>
+                  </label>
+                  <label class="col-span-2 sm:col-span-3 flex items-center justify-center gap-2 cursor-pointer p-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 font-black">
+                    <input type="radio" name="lobby-terrain" value="random" checked class="accent-amber-400 w-3.5 h-3.5" />
+                    <span>🎲 RANDOM MAP EACH ROUND</span>
+                  </label>
+                </div>
+              </div>
+
+              <div class="grid grid-cols-3 gap-2 text-[10.5px] font-black text-slate-200">
+                <label class="flex flex-col gap-1">
+                  <span>ROUNDS</span>
+                  <select id="lobby-rounds" class="bg-slate-950 border border-slate-600 rounded-lg px-2 py-1.5 font-bold text-xs text-white">
+                    <option value="1">1 Round</option>
+                    <option value="3" selected>3 Rounds</option>
+                    <option value="5">5 Rounds</option>
+                    <option value="7">7 Rounds</option>
+                  </select>
+                </label>
+                <label class="flex flex-col gap-1">
+                  <span>WEATHER</span>
+                  <select id="lobby-weather" class="bg-slate-950 border border-slate-600 rounded-lg px-2 py-1.5 font-bold text-xs text-white">
+                    <option value="auto" selected>Auto</option>
+                    <option value="sun">Sun</option>
+                    <option value="rain">Rain</option>
+                    <option value="snow">Snow</option>
+                  </select>
+                </label>
+                <label class="flex flex-col gap-1">
+                  <span>TURN TIMER</span>
+                  <select id="lobby-timer" class="bg-slate-950 border border-slate-600 rounded-lg px-2 py-1.5 font-bold text-xs text-white">
+                    <option value="0" selected>Off</option>
+                    <option value="30">30 sec</option>
+                    <option value="45">45 sec</option>
+                    <option value="60">60 sec</option>
+                  </select>
+                </label>
+              </div>
+            </div>
+
+            <div id="lobby-public-row" class="flex flex-wrap items-center justify-between gap-2 pt-2.5 border-t border-slate-700/70 text-xs font-bold text-slate-200">
+              <label class="flex items-center gap-2 cursor-pointer">
+                <input id="lobby-public-toggle" type="checkbox" checked class="accent-emerald-400 w-4 h-4" />
+                <span>List in Public Lobbies</span>
               </label>
-              <span id="lobby-beacon-label" class="text-[11px] text-emerald-400 font-semibold">Broadcasting</span>
-            </div>
-          </div>
-
-          <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-3">
-            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Match Settings</div>
-
-            <div>
-              <span class="block text-[11px] font-bold text-slate-400 mb-1.5">Biome / Terrain</span>
-              <div class="grid grid-cols-2 gap-1.5 text-xs font-bold">
-                <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer"><input type="radio" name="lobby-terrain" value="random" checked class="accent-emerald-500" /> 🎲 Random</label>
-                <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer"><input type="radio" name="lobby-terrain" value="forest" class="accent-emerald-500" /> 🌲 Forest</label>
-                <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer"><input type="radio" name="lobby-terrain" value="mountains" class="accent-emerald-500" /> 🏔️ Mountains</label>
-                <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer"><input type="radio" name="lobby-terrain" value="desert" class="accent-emerald-500" /> 🏜️ Desert</label>
-                <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer"><input type="radio" name="lobby-terrain" value="volcano" class="accent-emerald-500" /> 🌋 Volcano</label>
-                <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer"><input type="radio" name="lobby-terrain" value="arctic" class="accent-emerald-500" /> 🌌 Arctic</label>
-                <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer col-span-2"><input type="radio" name="lobby-terrain" value="canyon" class="accent-emerald-500" /> 🏜️ Canyon</label>
-              </div>
-            </div>
-
-            <div class="grid grid-cols-3 gap-2 text-xs">
-              <div>
-                <label for="lobby-rounds" class="block text-[11px] font-bold text-slate-400 mb-1">Rounds</label>
-                <select id="lobby-rounds" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 font-bold text-white">
-                  <option value="1">1 Round</option>
-                  <option value="3" selected>3 Rounds</option>
-                  <option value="5">5 Rounds</option>
-                </select>
-              </div>
-              <div>
-                <label for="lobby-weather" class="block text-[11px] font-bold text-slate-400 mb-1">Weather</label>
-                <select id="lobby-weather" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 font-bold text-white">
-                  <option value="auto" selected>Auto</option>
-                  <option value="sun">☀️ Sun</option>
-                  <option value="rain">🌧️ Rain</option>
-                  <option value="snow">❄️ Snow</option>
-                </select>
-              </div>
-              <div>
-                <label for="lobby-timer" class="block text-[11px] font-bold text-slate-400 mb-1">Turn Timer</label>
-                <select id="lobby-timer" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 font-bold text-white">
-                  <option value="0" selected>Off</option>
-                  <option value="20">20s</option>
-                  <option value="30">30s</option>
-                  <option value="45">45s</option>
-                </select>
-              </div>
+              <span id="lobby-beacon-label" class="text-[10.5px] font-extrabold text-emerald-400">Broadcasting live...</span>
             </div>
           </div>
         </div>
 
-        <div class="flex flex-col sm:flex-row items-center justify-between gap-3 pt-1">
-          <p id="lobby-guest-note" class="text-xs text-amber-300/90 font-semibold">Waiting for the host to start the match...</p>
-          <button id="btn-lobby-start" type="button" class="ui-cta-btn w-full sm:w-auto px-10 py-3 text-2xl tracking-wider cursor-pointer">START MATCH</button>
+        <div class="flex flex-wrap items-center justify-between gap-3">
+          <button id="btn-lobby-hangar" type="button" class="ui-pill-btn px-5 py-2.5 text-xs sm:text-sm cursor-pointer">
+            🛠️ CUSTOMIZE MY TANK
+          </button>
+          <button id="btn-lobby-start" type="button" class="ui-cta-btn flex-1 sm:flex-none sm:min-w-[260px] px-8 py-2.5 text-2xl tracking-widest cursor-pointer">
+            START MATCH
+          </button>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 4. LOCAL / VS CPU SETUP ==================== -->
-    <section id="local-screen" class="hidden flex-1 flex flex-col items-center justify-center px-4 py-5">
-      <div class="w-full max-w-3xl bg-slate-900/90 border border-slate-700/80 rounded-2xl p-4 sm:p-6 shadow-2xl space-y-5">
-        <div class="flex items-center justify-between gap-2 border-b border-slate-800 pb-3">
+    <!-- ==================== 4. LOCAL / VS CPU SETUP SCREEN ==================== -->
+    <section id="local-screen" class="hidden arena-backdrop relative w-full h-full flex flex-col items-center p-3 sm:p-5 overflow-y-auto">
+      <div class="w-full max-w-4xl flex flex-col gap-3 my-auto">
+        <div class="arena-panel p-3.5 flex flex-wrap items-center justify-between gap-2">
           <div>
-            <h2 class="text-xl sm:text-2xl font-black text-white">Local / VS CPU Match</h2>
-            <p class="text-xs text-slate-400">Pass-and-play on one screen or battle AI commanders.</p>
+            <h2 class="font-['Impact','Arial_Black',sans-serif] text-2xl sm:text-3xl text-amber-300 tracking-wide leading-none">LOCAL / VS CPU MATCH</h2>
+            <p class="text-[11px] font-bold text-slate-300 mt-1">PLAY SOLO VS AI OR PASS-AND-PLAY (2–5 COMMANDERS)</p>
           </div>
-          <button id="btn-local-back" type="button" class="px-3 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-200 border border-slate-700 cursor-pointer">← Back</button>
+          <button id="btn-local-back" type="button" class="ui-pill-btn px-4 py-1.5 text-xs cursor-pointer">← Back</button>
         </div>
 
-        <div class="grid grid-cols-1 md:grid-cols-2 gap-4">
-          <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-2.5">
-            <div class="flex items-center justify-between">
-              <span class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Commanders (<span id="local-count-badge">2</span>/5)</span>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="arena-panel p-3.5 flex flex-col gap-2.5">
+            <div class="flex items-center justify-between gap-2">
+              <h3 class="font-['Impact','Arial_Black',sans-serif] text-xl text-white tracking-wide leading-none">PLAYERS (2–5)</h3>
               <div class="flex items-center gap-1.5">
-                <button id="btn-local-dec" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black text-slate-200 border border-slate-700 cursor-pointer">-</button>
-                <button id="btn-local-inc" type="button" class="px-2 py-0.5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black text-slate-200 border border-slate-700 cursor-pointer">+</button>
-                <button id="btn-local-add-cpu" type="button" class="px-2.5 py-0.5 rounded bg-sky-500/20 hover:bg-sky-500/30 text-[11px] font-bold text-sky-300 border border-sky-500/40 cursor-pointer">+ CPU</button>
+                <button id="btn-local-add-cpu" type="button" class="px-2.5 py-1 rounded-lg bg-sky-600 hover:bg-sky-500 text-white text-[11px] font-black cursor-pointer">+ Add CPU</button>
+                <button id="btn-local-dec" type="button" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-600 text-white font-black text-xs cursor-pointer">◄</button>
+                <span id="local-count-badge" class="w-6 text-center font-black text-sm text-amber-300">2</span>
+                <button id="btn-local-inc" type="button" class="px-2 py-0.5 rounded-lg bg-slate-800 border border-slate-600 text-white font-black text-xs cursor-pointer">►</button>
               </div>
             </div>
-            <div id="local-roster-list" class="space-y-2"></div>
+            <div id="local-roster-list" class="flex flex-col gap-2"></div>
           </div>
 
-          <div class="bg-slate-950/60 border border-slate-800 rounded-xl p-3.5 space-y-3">
-            <div class="text-xs font-extrabold uppercase tracking-wider text-slate-300">Arena Options</div>
+          <div class="arena-panel p-3.5 flex flex-col justify-between gap-2.5">
             <div>
-              <span class="block text-[11px] font-bold text-slate-400 mb-1.5">Biome / Terrain</span>
-              <div class="grid grid-cols-2 gap-1.5 text-xs font-bold">
-                <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer"><input type="radio" name="local-terrain" value="random" checked class="accent-emerald-500" /> 🎲 Random</label>
-                <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer"><input type="radio" name="local-terrain" value="forest" class="accent-emerald-500" /> 🌲 Forest</label>
-                <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer"><input type="radio" name="local-terrain" value="mountains" class="accent-emerald-500" /> 🏔️ Mountains</label>
-                <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer"><input type="radio" name="local-terrain" value="desert" class="accent-emerald-500" /> 🏜️ Desert</label>
-                <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer"><input type="radio" name="local-terrain" value="volcano" class="accent-emerald-500" /> 🌋 Volcano</label>
-                <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer"><input type="radio" name="local-terrain" value="arctic" class="accent-emerald-500" /> 🌌 Arctic</label>
-                <label class="flex items-center gap-1.5 bg-slate-900 border border-slate-700/80 rounded-lg px-2.5 py-1.5 cursor-pointer col-span-2"><input type="radio" name="local-terrain" value="canyon" class="accent-emerald-500" /> 🏜️ Canyon</label>
+              <h3 class="font-['Impact','Arial_Black',sans-serif] text-xl text-white tracking-wide mb-1.5">TERRAIN TYPE (6 MAPS + RANDOM)</h3>
+              <div class="grid grid-cols-2 sm:grid-cols-3 gap-1.5 text-[11px] font-bold text-slate-100">
+                <label class="flex items-center gap-1.5 cursor-pointer p-1.5 rounded-lg bg-slate-800/80 border border-slate-600/50 hover:border-amber-400/60">
+                  <input type="radio" name="local-terrain" value="forest" class="accent-amber-400 w-3.5 h-3.5" />
+                  <span>🌲 FOREST</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer p-1.5 rounded-lg bg-slate-800/80 border border-slate-600/50 hover:border-amber-400/60">
+                  <input type="radio" name="local-terrain" value="mountains" class="accent-amber-400 w-3.5 h-3.5" />
+                  <span>🏔️ MOUNTAINS</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer p-1.5 rounded-lg bg-slate-800/80 border border-slate-600/50 hover:border-amber-400/60">
+                  <input type="radio" name="local-terrain" value="desert" class="accent-amber-400 w-3.5 h-3.5" />
+                  <span>🏜️ DESERT</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer p-1.5 rounded-lg bg-slate-800/80 border border-slate-600/50 hover:border-amber-400/60">
+                  <input type="radio" name="local-terrain" value="volcano" class="accent-amber-400 w-3.5 h-3.5" />
+                  <span>🌋 VOLCANO</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer p-1.5 rounded-lg bg-slate-800/80 border border-slate-600/50 hover:border-amber-400/60">
+                  <input type="radio" name="local-terrain" value="arctic" class="accent-amber-400 w-3.5 h-3.5" />
+                  <span>🌌 ARCTIC</span>
+                </label>
+                <label class="flex items-center gap-1.5 cursor-pointer p-1.5 rounded-lg bg-slate-800/80 border border-slate-600/50 hover:border-amber-400/60">
+                  <input type="radio" name="local-terrain" value="canyon" class="accent-amber-400 w-3.5 h-3.5" />
+                  <span>🏜️ CANYON</span>
+                </label>
+                <label class="col-span-2 sm:col-span-3 flex items-center justify-center gap-2 cursor-pointer p-1.5 rounded-lg bg-amber-500/20 border border-amber-400/50 text-amber-200 font-black">
+                  <input type="radio" name="local-terrain" value="random" checked class="accent-amber-400 w-3.5 h-3.5" />
+                  <span>🎲 RANDOM MAP EACH ROUND</span>
+                </label>
               </div>
             </div>
 
-            <div class="grid grid-cols-3 gap-2 text-xs">
-              <div>
-                <label for="local-rounds" class="block text-[11px] font-bold text-slate-400 mb-1">Rounds</label>
-                <select id="local-rounds" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 font-bold text-white">
+            <div class="grid grid-cols-3 gap-2 text-[10.5px] font-black text-slate-200">
+              <label class="flex flex-col gap-1">
+                <span>ROUNDS</span>
+                <select id="local-rounds" class="bg-slate-950 border border-slate-600 rounded-lg px-2 py-1.5 font-bold text-xs text-white">
                   <option value="1">1 Round</option>
                   <option value="3" selected>3 Rounds</option>
                   <option value="5">5 Rounds</option>
+                  <option value="7">7 Rounds</option>
                 </select>
-              </div>
-              <div>
-                <label for="local-weather" class="block text-[11px] font-bold text-slate-400 mb-1">Weather</label>
-                <select id="local-weather" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 font-bold text-white">
+              </label>
+              <label class="flex flex-col gap-1">
+                <span>WEATHER</span>
+                <select id="local-weather" class="bg-slate-950 border border-slate-600 rounded-lg px-2 py-1.5 font-bold text-xs text-white">
                   <option value="auto" selected>Auto</option>
-                  <option value="sun">☀️ Sun</option>
-                  <option value="rain">🌧️ Rain</option>
-                  <option value="snow">❄️ Snow</option>
+                  <option value="sun">Sun</option>
+                  <option value="rain">Rain</option>
+                  <option value="snow">Snow</option>
                 </select>
-              </div>
-              <div>
-                <label for="local-timer" class="block text-[11px] font-bold text-slate-400 mb-1">Turn Timer</label>
-                <select id="local-timer" class="w-full bg-slate-900 border border-slate-700 rounded-lg px-2 py-1.5 font-bold text-white">
+              </label>
+              <label class="flex flex-col gap-1">
+                <span>TURN TIMER</span>
+                <select id="local-timer" class="bg-slate-950 border border-slate-600 rounded-lg px-2 py-1.5 font-bold text-xs text-white">
                   <option value="0" selected>Off</option>
-                  <option value="20">20s</option>
-                  <option value="30">30s</option>
-                  <option value="45">45s</option>
+                  <option value="30">30 sec</option>
+                  <option value="45">45 sec</option>
+                  <option value="60">60 sec</option>
                 </select>
-              </div>
+              </label>
             </div>
           </div>
         </div>
 
         <div class="flex justify-end">
-          <button id="btn-local-start" type="button" class="ui-cta-btn w-full sm:w-auto px-10 py-3 text-2xl tracking-wider cursor-pointer">START MATCH</button>
+          <button id="btn-local-start" type="button" class="ui-cta-btn w-full sm:w-auto sm:min-w-[260px] px-8 py-2.5 text-2xl tracking-widest cursor-pointer">
+            START BATTLE
+          </button>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 5. LOADING SCREEN ==================== -->
-    <section id="loading-screen" class="hidden flex-1 flex flex-col items-center justify-center px-4">
-      <div class="w-full max-w-md bg-slate-900/90 border border-slate-700/80 rounded-2xl p-6 text-center space-y-4 shadow-2xl">
-        <div id="loading-label" class="font-black text-lg tracking-wider text-amber-300">PREPARING ARMOURY....</div>
-        <div class="w-full h-3 bg-slate-950 rounded-full overflow-hidden border border-slate-800">
-          <div id="loading-bar-fill" class="h-full bg-gradient-to-r from-emerald-500 to-lime-400 transition-all duration-300 w-0"></div>
+    <!-- ==================== 5. LOADING BAR ==================== -->
+    <section id="loading-screen" class="hidden fixed inset-0 z-30 flex flex-col items-center justify-center p-6 arena-backdrop">
+      <div class="arena-panel max-w-md w-full p-6 text-center space-y-4">
+        <div class="tanks-logo text-5xl">TANKS</div>
+        <div id="loading-label" class="font-['Impact','Arial_Black',sans-serif] text-xl tracking-wider text-amber-300">
+          GENERATING TERRAIN....
+        </div>
+        <div class="w-full h-5 bg-slate-950 rounded-full overflow-hidden border border-slate-700 p-0.5">
+          <div id="loading-bar-fill" class="h-full bg-gradient-to-r from-amber-400 via-lime-400 to-emerald-400 rounded-full transition-all duration-150" style="width: 15%"></div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 6. CLASSIC TWO-COLUMN ARMORY SHOP ==================== -->
-    <section id="shop-screen" class="hidden flex-1 flex flex-col items-center justify-center px-2 sm:px-4 py-3">
-      <div class="shop-frame w-full max-w-5xl rounded-xl p-2.5 sm:p-4 shadow-2xl space-y-2.5">
-        <div class="flex flex-wrap items-center justify-between gap-2 px-1">
-          <div class="flex items-center gap-2">
-            <span class="shop-cash-label text-xl sm:text-2xl tracking-wide">CASH</span>
-            <span id="shop-cash-val" class="shop-cash-val text-xl sm:text-2xl">$ 20000</span>
-            <span id="shop-round-badge" class="ml-2 px-2.5 py-0.5 rounded-full bg-slate-900/80 text-amber-200 text-xs font-extrabold border border-amber-400/40">Round 1/3</span>
-          </div>
-          <div id="shop-ready-strip" class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold"></div>
-          <div class="flex items-center gap-2 bg-slate-950/60 px-3 py-1 rounded-full border border-white/25">
-            <span id="shop-player-dot" class="w-3.5 h-3.5 rounded-full border border-white/70"></span>
-            <span id="shop-player-name" class="font-black text-xs sm:text-sm text-white">Player 1</span>
-          </div>
-        </div>
-
-        <div class="grid grid-cols-1 lg:grid-cols-2 gap-2.5">
-          <div class="shop-panel rounded-lg overflow-hidden">
-            <div class="shop-col-header grid grid-cols-[44px_1fr_64px_56px_54px] text-xs font-black px-2 py-1.5 border-b border-black/20">
-              <div></div>
-              <div>WEAPON</div>
-              <div class="text-right">COST</div>
-              <div class="text-center">QTY</div>
-              <div class="text-center">OWN</div>
+    <!-- ==================== 6. MODERN TWO-COLUMN ARMORY SHOP ==================== -->
+    <section id="shop-screen" class="hidden relative w-full h-full armory-bg flex flex-col items-center p-2.5 sm:p-4 overflow-y-auto text-white">
+      <div class="w-full max-w-5xl flex flex-col gap-2.5 my-auto">
+        <div class="arena-panel flex flex-wrap items-center justify-between gap-2 px-4 py-2.5">
+          <div class="flex items-center gap-3 flex-wrap">
+            <div>
+              <div id="shop-cash-val" class="font-mono font-black text-lg sm:text-2xl text-emerald-400 leading-none">$ 20000</div>
+              <div class="flex items-center gap-2 mt-1">
+                <span id="shop-player-dot" class="w-3.5 h-3.5 rounded-full border border-white/70 inline-block"></span>
+                <span id="shop-player-name" class="font-black text-sm sm:text-base tracking-wide text-white">Player 1</span>
+                <span id="shop-round-badge" class="px-2 py-0.5 rounded-full bg-slate-800 border border-slate-600 text-[10.5px] font-bold text-amber-300">Round 1/3</span>
+              </div>
             </div>
-            <div id="shop-weapons-list" class="divide-y divide-black/15 max-h-[300px] sm:max-h-[340px] overflow-y-auto"></div>
           </div>
+          <div id="shop-desc-bar" class="text-[11px] sm:text-xs font-semibold text-amber-200 max-w-md text-right">
+            Click any weapon or upgrade to buy. Unused cash carries over!
+          </div>
+        </div>
 
-          <div class="shop-panel rounded-lg overflow-hidden">
-            <div class="shop-col-header grid grid-cols-[44px_1fr_64px_56px_54px] text-xs font-black px-2 py-1.5 border-b border-black/20">
-              <div></div>
-              <div>ITEM / UPGRADE</div>
-              <div class="text-right">COST</div>
-              <div class="text-center">QTY</div>
-              <div class="text-center">OWN</div>
+        <div class="grid grid-cols-1 lg:grid-cols-2 gap-3">
+          <div class="arena-panel p-2.5">
+            <div class="grid grid-cols-[28px_1fr_60px_30px_36px] text-[10px] font-black text-amber-300 pb-1.5 px-1">
+              <span></span><span>WEAPON (16)</span><span>COST</span><span>QTY</span><span class="text-center">OWN</span>
             </div>
-            <div id="shop-items-list" class="divide-y divide-black/15 max-h-[300px] sm:max-h-[340px] overflow-y-auto"></div>
+            <div id="shop-weapons-list" class="flex flex-col gap-1"></div>
           </div>
-        </div>
 
-        <div id="shop-desc-bar" class="shop-desc-bar rounded-lg px-3 py-2 text-xs sm:text-sm font-extrabold min-h-[38px] flex items-center">
-          Hover or tap any weapon or item to inspect stats. Click an affordable row to buy!
-        </div>
+          <div class="arena-panel p-2.5 flex flex-col justify-between gap-3">
+            <div>
+              <div class="grid grid-cols-[28px_1fr_60px_30px_36px] text-[10px] font-black text-sky-300 pb-1.5 px-1">
+                <span></span><span>GEAR &amp; UPGRADES (12)</span><span>COST</span><span>QTY</span><span class="text-center">OWN</span>
+              </div>
+              <div id="shop-items-list" class="flex flex-col gap-1"></div>
+            </div>
 
-        <div class="flex justify-center pt-0.5">
-          <button id="btn-shop-start" type="button" class="ui-cta-btn px-12 py-2 text-2xl sm:text-3xl tracking-wider cursor-pointer">START!</button>
+            <div class="flex flex-col sm:flex-row items-center justify-between gap-2.5 pt-2.5 border-t border-slate-700/70">
+              <div id="shop-ready-strip" class="flex flex-wrap items-center gap-1.5 text-[11px] font-bold"></div>
+              <div class="flex items-center gap-3">
+                <button id="btn-shop-start" type="button" class="ui-cta-btn px-7 py-2 text-2xl tracking-wider cursor-pointer">
+                  START!
+                </button>
+                <div class="tanks-logo text-4xl hidden sm:block select-none">TANKS</div>
+              </div>
+            </div>
+          </div>
         </div>
       </div>
     </section>
 
-    <!-- ==================== 7. BATTLE SCREEN ==================== -->
-    <section id="battle-screen" class="hidden flex-1 flex flex-col bg-slate-950">
-      <div class="hud-top-bar w-full px-2 sm:px-4 py-1.5 flex flex-wrap items-center justify-between gap-2 z-20">
-        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div class="flex items-center gap-1.5 pr-1">
-            <span id="hud-player-dot" class="w-3.5 h-3.5 rounded-full border border-white/80"></span>
-            <span id="hud-player-name" class="font-black text-xs sm:text-sm text-white">Player 1</span>
+    <!-- ==================== 7. TOP HUD + HD 2.5D BATTLEFIELD + MOBILE THUMB DECK ==================== -->
+    <section id="battle-screen" class="hidden relative w-full h-full flex flex-col overflow-hidden bg-slate-950">
+      <div class="classic-hud shrink-0 px-2 py-1.5 flex flex-wrap items-center justify-between gap-x-2.5 gap-y-1 text-[11px] z-20">
+        <div class="flex flex-col gap-0.5">
+          <div class="flex items-center gap-1.5">
+            <span id="hud-player-dot" class="w-3.5 h-3.5 rounded-sm border border-white/40 inline-block"></span>
+            <span id="hud-player-name" class="font-black text-xs text-white max-w-[115px] truncate">Player 1</span>
+            <span id="hud-timer-badge" class="hidden px-1.5 py-0.5 rounded bg-red-600 text-white font-black text-[10px]">30s</span>
           </div>
-
-          <div class="flex items-center gap-1 bg-slate-900/90 border border-slate-700/80 rounded-lg px-1.5 py-0.5">
-            <span title="Fuel" class="text-sm">⛽</span>
-            <button id="btn-drive-left" type="button" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black text-white flex items-center justify-center cursor-pointer">◄</button>
-            <span id="hud-fuel-val" class="font-mono font-black text-xs text-amber-300 min-w-[28px] text-center">250</span>
-            <button id="btn-drive-right" type="button" class="w-5 h-5 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black text-white flex items-center justify-center cursor-pointer">►</button>
+          <div class="flex items-center gap-1 flex-wrap text-slate-100">
+            <span title="Fuel">⛽</span>
+            <button id="btn-drive-left" type="button" class="inline-block px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded font-black text-white cursor-pointer">◄</button>
+            <span id="hud-fuel-val" class="font-black text-amber-300 min-w-[26px] text-center">250</span>
+            <button id="btn-drive-right" type="button" class="inline-block px-1.5 py-0.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded font-black text-white cursor-pointer">►</button>
+            <span id="hud-shield-ring" title="Active Shield HP" class="ml-1 w-4 h-4 rounded-full border-2 border-cyan-400 flex items-center justify-center text-[8px] font-black text-cyan-300">0</span>
+            <span class="mx-0.5 text-slate-600">|</span>
+            <span title="Health">❤️</span>
+            <span id="hud-hp-val" class="font-black text-emerald-400 min-w-[24px]">100</span>
+            <button id="btn-use-repair" type="button" title="Use Repair Kit (+40 HP)" class="px-2 py-0.5 bg-slate-800 hover:bg-emerald-900 border border-slate-600 rounded font-black text-white cursor-pointer">🔧 <span id="hud-repair-cnt">0</span></button>
+            <span title="Auto Parachutes" class="px-1.5 py-0.5 bg-slate-800 border border-slate-700 rounded font-black text-slate-200">🪂 <span id="hud-chute-cnt">0</span></span>
+            <button id="btn-use-teleport" type="button" title="Teleport Tank" class="px-2 py-0.5 bg-slate-800 hover:bg-purple-900 border border-slate-600 rounded font-black text-white cursor-pointer">🌀 <span id="hud-tp-cnt">0</span></button>
+            <button id="btn-overdrive" type="button" title="Chassis Overdrive Ultimate" class="px-2 py-0.5 bg-amber-500/20 border border-amber-400/60 rounded font-black text-amber-300 cursor-pointer">⚡ <span id="hud-od-val">0%</span></button>
           </div>
-
-          <div id="hud-shield-ring" title="Shield Points" class="w-7 h-7 rounded-full border-2 border-sky-400 bg-slate-900/90 flex items-center justify-center font-mono font-black text-[11px] text-sky-200 shadow">0</div>
-
-          <div title="Health Points" class="flex items-center gap-1 bg-slate-900/90 border border-rose-500/40 rounded-lg px-2 py-0.5">
-            <span class="text-rose-400 text-xs">♥</span>
-            <span id="hud-hp-val" class="font-mono font-black text-xs sm:text-sm text-emerald-400">100</span>
-          </div>
-
-          <button id="btn-use-repair" type="button" title="Use Repair Kit (+40 HP)" class="flex items-center gap-1 bg-slate-900/90 hover:bg-slate-800 border border-slate-700 rounded-lg px-2 py-1 text-xs font-bold text-emerald-300 cursor-pointer">
-            <span>🔧</span>
-            <span id="hud-repair-cnt" class="font-mono font-black">1</span>
-          </button>
-
-          <div title="Parachutes" class="flex items-center gap-1 bg-slate-900/90 border border-slate-700/80 rounded-lg px-2 py-0.5 text-xs font-bold text-amber-200">
-            <span>🪂</span>
-            <span id="hud-chute-cnt" class="font-mono font-black">2</span>
-          </div>
-
-          <button id="btn-use-teleport" type="button" title="Teleport to clicked spot" class="flex items-center gap-1 bg-slate-900/90 hover:bg-slate-800 border border-purple-500/40 rounded-lg px-2 py-1 text-xs font-bold text-purple-300 cursor-pointer">
-            <span>🌀</span>
-            <span id="hud-tp-cnt" class="font-mono font-black">0</span>
-          </button>
-
-          <button id="btn-overdrive" type="button" title="Tank Overdrive Special (charges with damage)" class="flex items-center gap-1 bg-amber-500/20 hover:bg-amber-500/30 border border-amber-400/50 rounded-lg px-2 py-1 text-xs font-black text-amber-300 cursor-pointer">
-            <span>⚡</span>
-            <span id="hud-od-val" class="font-mono">0%</span>
-          </button>
         </div>
 
-        <div class="flex flex-wrap items-center gap-2 sm:gap-3">
-          <div id="power-tri-wrap" title="Drag or click to set Power (5–100)" class="relative w-12 h-7 cursor-pointer flex items-center justify-center">
-            <div class="power-tri-shape w-full h-full"></div>
-            <div id="power-tri-line" class="power-tri-line" style="top: 38%;"></div>
-          </div>
+        <div class="flex items-center gap-2.5">
           <div class="flex items-center gap-1">
-            <button id="btn-pwr-down" type="button" class="w-5 h-6 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black text-white cursor-pointer">-</button>
-            <span id="hud-power-val" class="font-mono font-black text-xs sm:text-sm text-amber-300 min-w-[28px] text-center">62</span>
-            <button id="btn-pwr-up" type="button" class="w-5 h-6 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black text-white cursor-pointer">+</button>
-          </div>
-
-          <div class="flex items-center gap-1">
-            <button id="btn-ang-left" type="button" class="w-5 h-6 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black text-white cursor-pointer">◄</button>
-            <div id="angle-bar-wrap" title="Drag or click to set Angle (0°–180°)" class="relative w-16 sm:w-20 h-3.5 rounded-full angle-gradient-bar border border-white/40 cursor-pointer">
-              <div id="angle-bar-marker" class="angle-marker" style="left: 32%;"></div>
+            <div id="power-tri-wrap" class="power-tri-wrap" title="Drag up/down to set Power">
+              <div class="power-tri"></div>
+              <div id="power-tri-line" class="absolute left-0 right-0 h-0.5 bg-white pointer-events-none" style="top:35%"></div>
             </div>
-            <span id="hud-angle-val" class="font-mono font-black text-xs sm:text-sm text-sky-300 min-w-[34px] text-right">58°</span>
-            <button id="btn-ang-right" type="button" class="w-5 h-6 rounded bg-slate-800 hover:bg-slate-700 text-xs font-black text-white cursor-pointer">►</button>
+            <div class="flex flex-col items-center gap-0.5">
+              <div class="flex gap-0.5">
+                <button id="btn-pwr-down" type="button" class="px-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded font-black text-white cursor-pointer">-</button>
+                <button id="btn-pwr-up" type="button" class="px-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded font-black text-white cursor-pointer">+</button>
+              </div>
+              <span id="hud-power-val" class="font-black text-xs text-amber-300">65</span>
+            </div>
           </div>
 
-          <button id="btn-fire" type="button" class="fire-pill-btn px-4 sm:px-5 py-1 text-sm sm:text-base font-black tracking-wider uppercase cursor-pointer">FIRE</button>
-          <button id="btn-pass-turn" type="button" title="Pass Turn" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 border border-slate-700 cursor-pointer">⏭</button>
+          <div class="flex flex-col gap-1">
+            <div id="angle-bar-wrap" class="angle-bar-wrap" title="Drag left/right to set Angle">
+              <div id="angle-bar-marker" class="absolute top-0 bottom-0 w-1 bg-white pointer-events-none" style="left:33%"></div>
+            </div>
+            <div class="flex items-center gap-1">
+              <button id="btn-ang-left" type="button" class="px-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded text-[10px] font-black text-white cursor-pointer">◄</button>
+              <span id="hud-angle-val" class="font-black text-xs text-sky-300 min-w-[28px] text-center">60°</span>
+              <button id="btn-ang-right" type="button" class="px-1.5 bg-slate-800 hover:bg-slate-700 border border-slate-600 rounded text-[10px] font-black text-white cursor-pointer">►</button>
+              <button id="btn-fire" type="button" class="ml-1 px-3.5 py-0.5 rounded-lg bg-gradient-to-b from-red-500 to-red-700 hover:from-red-400 hover:to-red-600 text-white font-black text-xs tracking-wider border border-red-300/40 shadow cursor-pointer">
+                FIRE
+              </button>
+              <button id="btn-pass-turn" type="button" title="Skip / Pass Turn" class="px-1.5 py-0.5 rounded bg-slate-800 hover:bg-slate-700 border border-slate-600 font-black text-[10px] text-slate-200 cursor-pointer">
+                ⏭
+              </button>
+            </div>
+          </div>
         </div>
 
-        <div class="flex items-center gap-2 sm:gap-3">
-          <div class="hidden sm:flex items-center bg-slate-900/90 border border-slate-700/80 rounded-lg px-1.5 py-0.5 gap-1">
-            <button id="btn-weap-prev" type="button" class="px-1 text-xs font-black text-slate-300 hover:text-white cursor-pointer">◄</button>
-            <canvas id="hud-weap-icon" width="22" height="18"></canvas>
-            <span id="hud-weap-name" class="text-xs font-extrabold text-white max-w-[96px] truncate">Small missile</span>
-            <span id="hud-weap-qty" class="font-mono font-black text-xs text-amber-300 px-1">99</span>
-            <button id="btn-weap-next" type="button" class="px-1 text-xs font-black text-slate-300 hover:text-white cursor-pointer">►</button>
+        <div class="flex flex-col gap-0.5">
+          <div class="flex items-center border border-slate-600 rounded-lg bg-slate-900 overflow-hidden">
+            <button id="btn-weap-prev" type="button" class="px-2.5 py-0.5 bg-slate-800 hover:bg-slate-700 font-black text-white cursor-pointer">◄</button>
+            <canvas id="hud-weap-icon" width="22" height="18" class="mx-1 shrink-0"></canvas>
+            <span id="hud-weap-name" class="px-1.5 font-black text-xs text-white min-w-[95px] sm:min-w-[110px] text-center truncate">Small missile</span>
+            <span id="hud-weap-qty" class="px-1.5 py-0.5 bg-slate-800 border-l border-slate-700 font-black text-xs text-amber-300 min-w-[26px] text-center">99</span>
+            <button id="btn-weap-next" type="button" class="px-2.5 py-0.5 bg-slate-800 hover:bg-slate-700 border-l border-slate-700 font-black text-white cursor-pointer">►</button>
           </div>
-
-          <div class="text-right leading-tight">
-            <div id="hud-cash-val" class="font-mono font-black text-xs sm:text-sm text-emerald-400">$ 20000</div>
-            <div id="hud-wind-display" class="font-mono font-bold text-[11px] text-sky-200">☁️ → 12</div>
+          <div class="flex items-center justify-between px-1 font-black text-xs">
+            <span id="hud-cash-val" class="text-emerald-400">$ 20000</span>
+            <span id="hud-wind-display" class="text-sky-300">☁️ → 15</span>
           </div>
+        </div>
 
-          <button id="btn-cam-follow" type="button" title="Toggle Follow Camera" class="px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[11px] font-bold text-sky-300 border border-slate-700 cursor-pointer">🎥 Follow</button>
-          <button id="btn-battle-menu" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-white border border-slate-600 cursor-pointer">Menu</button>
+        <div class="flex items-center gap-2">
+          <div class="hidden sm:flex flex-col text-[10px] font-bold text-slate-300 leading-tight">
+            <label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="gfx-quality" value="high" checked class="accent-amber-400" /> high</label>
+            <label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="gfx-quality" value="medium" class="accent-amber-400" /> medium</label>
+            <label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="gfx-quality" value="low" class="accent-amber-400" /> low</label>
+          </div>
+          <button id="btn-cam-follow" type="button" title="Toggle Follow-Shell Camera" class="px-2 py-1.5 rounded-lg bg-sky-500/20 border border-sky-400/50 text-sky-200 font-black text-[11px] cursor-pointer">
+            🎥 Follow
+          </button>
+          <button id="btn-battle-menu" type="button" class="px-2.5 py-1.5 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-black text-xs cursor-pointer">
+            Menu
+          </button>
         </div>
       </div>
 
-      <div id="canvas-wrap" class="relative flex-1 w-full min-h-[340px] sm:min-h-[460px] overflow-hidden bg-sky-950">
-        <canvas id="battle-canvas" class="w-full h-full block cursor-crosshair touch-none"></canvas>
+      <div id="canvas-wrap" class="relative flex-1 w-full overflow-hidden">
+        <canvas id="battle-canvas" class="block w-full h-full touch-none"></canvas>
 
-        <div class="hidden sm:flex items-center gap-2.5 absolute top-3 left-3 z-10 pointer-events-none">
-          <div id="battle-round-pill" class="px-3 py-1 rounded-full bg-slate-950/65 backdrop-blur-xs border border-white/15 text-[11px] font-extrabold text-slate-200">
+        <div class="absolute top-2 left-2.5 flex flex-col gap-1 pointer-events-none max-w-[60vw]">
+          <div id="battle-round-pill" class="self-start px-3 py-1 rounded-full bg-slate-950/75 border border-white/15 text-white text-[11px] sm:text-xs font-black tracking-wide">
             Round 1/3 • 🌲 Forest • ☀️ Sun
           </div>
-          <div id="hud-timer-badge" class="hidden px-2.5 py-1 rounded-full bg-amber-500/25 border border-amber-400/60 font-mono font-black text-xs text-amber-200">30s</div>
+          <div id="battle-kill-feed" class="flex flex-col gap-0.5 text-[10.5px] font-extrabold text-white"></div>
         </div>
-        <div id="battle-kill-feed" class="hidden sm:flex flex-col gap-1 absolute top-11 left-3 z-10 pointer-events-none text-[11px] font-extrabold text-white max-w-xs"></div>
 
-        <div class="absolute top-3 right-3 z-10 text-right space-y-1">
-          <div id="battle-scoreboard" class="pointer-events-none space-y-0.5"></div>
-          <div class="flex items-center justify-end gap-1 pt-0.5">
-            <button type="button" data-emote="🎯 Nice Shot!" class="px-1.5 py-0.5 rounded-full bg-slate-900/75 hover:bg-slate-800 border border-white/15 text-[10px] cursor-pointer" title="Nice Shot">🎯</button>
-            <button type="button" data-emote="😱 Whoops!" class="px-1.5 py-0.5 rounded-full bg-slate-900/75 hover:bg-slate-800 border border-white/15 text-[10px] cursor-pointer" title="Whoops">😱</button>
-            <button type="button" data-emote="🔥 Burn!" class="px-1.5 py-0.5 rounded-full bg-slate-900/75 hover:bg-slate-800 border border-white/15 text-[10px] cursor-pointer" title="Burn">🔥</button>
-            <button type="button" data-emote="🤝 GG!" class="px-1.5 py-0.5 rounded-full bg-slate-900/75 hover:bg-slate-800 border border-white/15 text-[10px] cursor-pointer" title="GG">🤝</button>
+        <div id="battle-status-banner" class="hidden absolute top-2.5 left-1/2 -translate-x-1/2 px-4 py-1 rounded-full bg-slate-950/85 border border-amber-400/40 text-amber-300 text-xs font-black tracking-wide pointer-events-none">
+          Waiting for opponent...
+        </div>
+
+        <div class="absolute top-2 right-2.5 flex flex-col items-end gap-1 pointer-events-none">
+          <div id="battle-scoreboard" class="flex flex-col items-end gap-0.5"></div>
+          <div class="flex items-center gap-1 pointer-events-auto mt-1">
+            <button data-emote="🎯 Nice shot!" type="button" class="px-2 py-0.5 rounded-full bg-slate-950/75 hover:bg-slate-900 text-white text-[11px] border border-white/20 cursor-pointer">🎯</button>
+            <button data-emote="😱 Close one!" type="button" class="px-2 py-0.5 rounded-full bg-slate-950/75 hover:bg-slate-900 text-white text-[11px] border border-white/20 cursor-pointer">😱</button>
+            <button data-emote="🔥 Incoming!" type="button" class="px-2 py-0.5 rounded-full bg-slate-950/75 hover:bg-slate-900 text-white text-[11px] border border-white/20 cursor-pointer">🔥</button>
+            <button data-emote="🤝 Well played!" type="button" class="px-2 py-0.5 rounded-full bg-slate-950/75 hover:bg-slate-900 text-white text-[11px] border border-white/20 cursor-pointer">🤝</button>
           </div>
         </div>
 
-        <div id="battle-status-banner" class="hidden absolute top-14 left-1/2 -translate-x-1/2 z-10 bg-slate-950/85 border border-amber-400/60 text-amber-200 font-extrabold text-xs px-4 py-1.5 rounded-full shadow-lg pointer-events-none"></div>
-
-        <div class="sm:hidden absolute bottom-2 inset-x-2 z-10 flex items-end justify-between gap-2 pointer-events-none">
-          <div class="pointer-events-auto flex flex-col items-center gap-1 bg-slate-950/75 backdrop-blur-xs border border-white/15 rounded-2xl p-1.5">
-            <span class="text-[9px] font-black uppercase tracking-wider text-slate-300">DRIVE</span>
+        <div id="mobile-touch-bar" class="md:hidden absolute bottom-2 left-2 right-2 flex items-end justify-between gap-2 pointer-events-none">
+          <div class="flex flex-col gap-1 pointer-events-auto bg-slate-950/80 backdrop-blur-sm p-1.5 rounded-2xl border border-white/20">
+            <span class="text-[9px] font-black text-lime-300 text-center tracking-wider">DRIVE</span>
             <div class="flex items-center gap-1.5">
-              <button id="touch-left" type="button" class="w-11 h-11 rounded-xl bg-slate-800 active:bg-emerald-600 border border-slate-600 font-black text-base text-white flex items-center justify-center">◄</button>
-              <button id="touch-right" type="button" class="w-11 h-11 rounded-xl bg-slate-800 active:bg-emerald-600 border border-slate-600 font-black text-base text-white flex items-center justify-center">►</button>
+              <button id="touch-left" type="button" class="mobile-tactile-btn w-12 h-11 rounded-xl bg-slate-800 text-white font-black text-base border border-white/25">◄</button>
+              <button id="touch-right" type="button" class="mobile-tactile-btn w-12 h-11 rounded-xl bg-slate-800 text-white font-black text-base border border-white/25">►</button>
             </div>
           </div>
 
-          <div class="pointer-events-auto flex flex-col items-center gap-1 bg-slate-950/75 backdrop-blur-xs border border-white/15 rounded-2xl p-1.5">
-            <span id="mob-aim-readout" class="font-mono text-[10px] font-black text-amber-300">58° · 62%</span>
-            <div class="grid grid-cols-4 gap-1">
-              <button id="touch-ang-l" type="button" class="px-2 h-9 rounded-lg bg-slate-800 active:bg-sky-600 border border-slate-600 font-black text-[10px] text-white">ANG-</button>
-              <button id="touch-ang-r" type="button" class="px-2 h-9 rounded-lg bg-slate-800 active:bg-sky-600 border border-slate-600 font-black text-[10px] text-white">ANG+</button>
-              <button id="touch-pwr-d" type="button" class="px-2 h-9 rounded-lg bg-slate-800 active:bg-amber-600 border border-slate-600 font-black text-[10px] text-white">PWR-</button>
-              <button id="touch-pwr-u" type="button" class="px-2 h-9 rounded-lg bg-slate-800 active:bg-amber-600 border border-slate-600 font-black text-[10px] text-white">PWR+</button>
+          <div class="flex flex-col items-center gap-1 pointer-events-auto bg-slate-950/80 backdrop-blur-sm px-2.5 py-1.5 rounded-2xl border border-white/20">
+            <div id="mob-aim-readout" class="text-[11px] font-black text-amber-300 tracking-wide">60° · 65%</div>
+            <div class="flex items-center gap-1">
+              <button id="touch-ang-l" type="button" class="mobile-tactile-btn px-2 h-9 rounded-lg bg-slate-800 text-white font-black text-[10px] border border-white/20">ANG-</button>
+              <button id="touch-ang-r" type="button" class="mobile-tactile-btn px-2 h-9 rounded-lg bg-slate-800 text-white font-black text-[10px] border border-white/20">ANG+</button>
+              <button id="touch-pwr-d" type="button" class="mobile-tactile-btn px-2 h-9 rounded-lg bg-slate-800 text-white font-black text-[10px] border border-white/20">PWR-</button>
+              <button id="touch-pwr-u" type="button" class="mobile-tactile-btn px-2 h-9 rounded-lg bg-slate-800 text-white font-black text-[10px] border border-white/20">PWR+</button>
             </div>
           </div>
 
-          <div class="pointer-events-auto flex items-center gap-1.5">
-            <button id="touch-overdrive" type="button" class="w-11 h-11 rounded-xl bg-amber-500/25 border border-amber-400/60 font-black text-[10px] text-amber-200 flex flex-col items-center justify-center">
-              <span>⚡</span>
-              <span id="mob-od-val" class="font-mono text-[9px]">0%</span>
+          <div class="flex items-center gap-1.5 pointer-events-auto">
+            <button id="touch-overdrive" type="button" title="Overdrive Ability" class="mobile-tactile-btn w-11 h-12 rounded-2xl bg-amber-500/95 text-slate-950 font-black text-[11px] border border-white/60">⚡<span id="mob-od-val" class="block text-[9px]">0%</span></button>
+            <button id="touch-pass" type="button" title="Pass Turn" class="mobile-tactile-btn w-10 h-12 rounded-2xl bg-slate-800/90 text-white font-black text-xs border border-white/25">⏭</button>
+            <button id="touch-fire" type="button" class="mobile-tactile-btn px-5 h-14 rounded-2xl bg-gradient-to-b from-red-500 to-red-700 text-white font-['Impact','Arial_Black',sans-serif] text-xl tracking-wider border-2 border-white/80 shadow-xl">
+              FIRE
             </button>
-            <button id="touch-fire" type="button" class="fire-pill-btn w-14 h-12 rounded-2xl font-black text-sm tracking-wider uppercase flex items-center justify-center">FIRE</button>
-            <button id="touch-pass" type="button" class="w-10 h-11 rounded-xl bg-slate-800/90 border border-slate-600 font-black text-xs text-slate-200 flex items-center justify-center">⏭</button>
           </div>
-        </div>
-      </div>
-
-      <div class="w-full px-3 sm:px-5 py-1.5 bg-slate-900/95 border-t border-slate-800 flex flex-wrap items-center justify-between gap-2 text-[11px] text-slate-400">
-        <div class="flex flex-wrap items-center gap-3">
-          <span><strong class="text-slate-200">◄ ►</strong> Drive</span>
-          <span><strong class="text-slate-200">▲ ▼</strong> Angle</span>
-          <span><strong class="text-slate-200">E / S</strong> Power</span>
-          <span><strong class="text-slate-200">Q / W</strong> Weapon</span>
-          <span><strong class="text-slate-200">Space</strong> Fire</span>
-          <span><strong class="text-slate-200">Drag Canvas</strong> Aim</span>
-        </div>
-        <div class="flex items-center gap-2 font-bold text-slate-300">
-          <span>Graphics:</span>
-          <label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="gfx-quality" value="low" class="accent-emerald-500" /> Low</label>
-          <label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="gfx-quality" value="med" class="accent-emerald-500" /> Med</label>
-          <label class="flex items-center gap-1 cursor-pointer"><input type="radio" name="gfx-quality" value="high" checked class="accent-emerald-500" /> High</label>
         </div>
       </div>
     </section>
 
-  </main>
-
-  <!-- ==================== TANK HANGAR & UPGRADES MODAL ==================== -->
-  <div id="hangar-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-3 sm:p-4">
-    <div class="w-full max-w-4xl bg-slate-900 border border-slate-700 rounded-2xl p-4 sm:p-6 shadow-2xl space-y-4 max-h-[92vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <div>
-          <h3 class="text-lg sm:text-xl font-black text-white">Tank Hangar &amp; Armory Upgrades</h3>
-          <p class="text-xs text-slate-400">Commander: <span id="hangar-cmd-name" class="text-amber-300 font-bold">Player 1</span> · Cash: <span id="hangar-cash-val" class="text-emerald-400 font-mono font-bold">$20,000</span></p>
+    <!-- ==================== 8. TANK HANGAR MODAL ==================== -->
+    <div id="hangar-modal" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto">
+      <div class="arena-panel max-w-4xl w-full p-4 sm:p-5 flex flex-col gap-3 max-h-[92vh] overflow-y-auto">
+        <div class="flex flex-wrap items-center justify-between gap-2 border-b border-slate-700/70 pb-2.5">
+          <div>
+            <h3 class="font-['Impact','Arial_Black',sans-serif] text-2xl sm:text-3xl text-amber-300 tracking-wide leading-none">TANK HANGAR &amp; CUSTOMIZATION</h3>
+            <p class="text-[11px] font-bold text-slate-300 mt-1">
+              Commander: <span id="hangar-cmd-name" class="text-white">Player 1</span> · Bank: <span id="hangar-cash-val" class="text-emerald-400 font-black">$20,000</span>
+            </p>
+          </div>
+          <button id="btn-close-hangar" type="button" class="px-3.5 py-1.5 rounded-xl bg-emerald-600 hover:bg-emerald-500 text-white font-black text-xs cursor-pointer">Done ✓</button>
         </div>
-        <button id="btn-close-hangar" type="button" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 cursor-pointer">✕</button>
-      </div>
 
-      <div class="grid grid-cols-1 md:grid-cols-[260px_1fr] gap-4">
-        <div class="bg-slate-950/75 border border-slate-800 rounded-xl p-3 flex flex-col items-center space-y-3">
-          <canvas id="hangar-preview-canvas" width="220" height="170" class="rounded-xl bg-sky-950 border border-slate-800"></canvas>
-          <div id="hangar-chassis-stats" class="text-[11px] font-bold text-center text-slate-300"></div>
-
-          <div class="w-full space-y-1.5">
-            <div class="flex items-center justify-between">
-              <label for="hangar-color-picker" class="text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Tank Paint</label>
-              <input id="hangar-color-picker" type="color" value="#16a34a" class="w-8 h-6 rounded cursor-pointer bg-transparent border-0" />
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3.5">
+          <div class="flex flex-col gap-3">
+            <div class="rounded-2xl overflow-hidden border border-slate-600/70 bg-gradient-to-b from-sky-900 via-sky-700 to-emerald-950 relative shadow-lg">
+              <canvas id="hangar-preview-canvas" width="420" height="170" class="w-full h-40 block"></canvas>
+              <div id="hangar-chassis-stats" class="bg-slate-950/85 border-t border-white/10 text-amber-200 text-[11px] font-bold px-3 py-1.5 flex items-center justify-between">
+                <span>M-26 Standard</span><span>HP 100 · Fuel 250</span>
+              </div>
             </div>
-            <div id="hangar-swatches" class="flex flex-wrap gap-1.5 pt-1"></div>
+
+            <div class="arena-subcard p-3 space-y-2">
+              <div class="flex items-center justify-between">
+                <span class="font-black text-xs text-white">PAINT &amp; ARMOR FINISH</span>
+                <label class="flex items-center gap-2 text-xs font-bold text-slate-200 cursor-pointer">
+                  <span>RGB:</span>
+                  <input id="hangar-color-picker" type="color" value="#16a34a" class="w-9 h-7 rounded border border-slate-500 bg-transparent cursor-pointer" />
+                </label>
+              </div>
+              <div id="hangar-swatches" class="flex flex-wrap gap-1.5"></div>
+              <div id="hangar-skins-bar" class="flex flex-wrap gap-1.5 pt-1"></div>
+            </div>
+
+            <div class="arena-subcard p-3 space-y-2">
+              <h4 class="font-['Impact','Arial_Black',sans-serif] text-lg text-amber-300 tracking-wide leading-none">PERMANENT UPGRADES &amp; MK-II OVERCLOCK</h4>
+              <div id="hangar-upgrades-list" class="flex flex-col gap-1.5"></div>
+            </div>
           </div>
 
-          <div class="w-full space-y-1.5 pt-2 border-t border-slate-800">
-            <span class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400">Armor Finish</span>
-            <div id="hangar-skins-bar" class="flex flex-wrap gap-1.5"></div>
-          </div>
-
-          <div class="w-full space-y-1.5 pt-2 border-t border-slate-800">
-            <span class="block text-[11px] font-extrabold uppercase tracking-wider text-emerald-300">Permanent Upgrades</span>
-            <div id="hangar-upgrades-list" class="space-y-1.5"></div>
+          <div class="arena-subcard p-3 flex flex-col gap-2">
+            <h4 class="font-['Impact','Arial_Black',sans-serif] text-lg text-amber-300 tracking-wide leading-none">TANK CHASSIS FLEET (9 DESIGNS)</h4>
+            <div id="hangar-chassis-list" class="flex flex-col gap-2"></div>
           </div>
         </div>
-
-        <div class="space-y-2">
-          <div class="text-xs font-extrabold uppercase tracking-wider text-slate-400">Tank Designs (9 Chassis)</div>
-          <div id="hangar-chassis-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2.5"></div>
-        </div>
       </div>
     </div>
-  </div>
 
-  <!-- ==================== BOUNTIES & CAREER MEDALS MODAL ==================== -->
-  <div id="bounties-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-2xl bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl space-y-4 max-h-[88vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <div>
-          <h3 class="text-lg font-black text-white">🎯 Daily Bounties &amp; 🏅 Career Medals</h3>
-          <p class="text-xs text-slate-400">Complete objectives to earn bonus cash, exclusive tanks &amp; armor skins.</p>
+    <!-- ==================== 9. BOUNTIES & ACHIEVEMENT UNLOCKS MODAL ==================== -->
+    <div id="bounties-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto">
+      <div class="arena-panel max-w-3xl w-full p-4 sm:p-5 flex flex-col gap-3 max-h-[90vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2.5">
+          <div>
+            <h3 class="font-['Impact','Arial_Black',sans-serif] text-2xl sm:text-3xl text-amber-300 tracking-wide leading-none">DAILY BOUNTIES &amp; MEDAL UNLOCKS</h3>
+            <p class="text-[11px] font-bold text-slate-300 mt-1">Complete bounties for bonus cash &amp; earn career medals to unlock secret tanks &amp; finishes!</p>
+          </div>
+          <button id="btn-close-bounties" type="button" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-black text-xs cursor-pointer">Close ✓</button>
         </div>
-        <button id="btn-close-bounties" type="button" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 cursor-pointer">✕</button>
-      </div>
-      <div class="space-y-2">
-        <div class="text-xs font-extrabold uppercase tracking-wider text-lime-300">Daily Bounties</div>
-        <div id="daily-bounties-list" class="space-y-2"></div>
-      </div>
-      <div class="space-y-2 pt-2 border-t border-slate-800">
-        <div class="text-xs font-extrabold uppercase tracking-wider text-amber-300">Career Medals &amp; Unlocks</div>
-        <div id="career-medals-list" class="grid grid-cols-1 sm:grid-cols-2 gap-2"></div>
-      </div>
-    </div>
-  </div>
-
-  <!-- ==================== TROPHY ROAD MODAL ==================== -->
-  <div id="trophy-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-xl bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl space-y-4 max-h-[88vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <div>
-          <h3 class="text-lg font-black text-white">🏆 Ranked Trophy Road</h3>
-          <p id="trophy-road-sub" class="text-xs text-slate-400"></p>
-        </div>
-        <button id="btn-close-trophy" type="button" class="px-3 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 cursor-pointer">✕</button>
-      </div>
-      <div id="trophy-road-list" class="space-y-2"></div>
-    </div>
-  </div>
-
-  <!-- ==================== COMMANDER ACCOUNT LOGIN / REGISTER MODAL ==================== -->
-  <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-slate-900 border border-slate-700 rounded-2xl p-5 shadow-2xl space-y-4">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <div>
-          <h3 class="text-lg font-black text-white">Commander Account</h3>
-          <p class="text-xs text-slate-400">Sign in or create a protected profile on this browser.</p>
-        </div>
-        <button id="btn-close-auth" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 cursor-pointer">✕</button>
-      </div>
-
-      <div class="grid grid-cols-2 gap-1.5 bg-slate-950 p-1 rounded-xl border border-slate-800 text-xs font-black">
-        <button id="tab-auth-login" type="button" class="py-1.5 rounded-lg bg-emerald-600 text-white cursor-pointer">LOG IN</button>
-        <button id="tab-auth-register" type="button" class="py-1.5 rounded-lg text-slate-300 hover:text-white cursor-pointer">CREATE ACCOUNT</button>
-      </div>
-
-      <div class="space-y-3 text-xs">
-        <div>
-          <label for="auth-username" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Commander Username</label>
-          <input id="auth-username" type="text" maxlength="16" placeholder="e.g. AceGunner" class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded-xl px-3 py-2.5 font-bold text-white outline-none" />
-        </div>
-        <div>
-          <label id="auth-pass-label" for="auth-password" class="block text-[11px] font-extrabold uppercase tracking-wider text-slate-400 mb-1">Password</label>
-          <div class="relative flex items-center">
-            <input id="auth-password" type="password" maxlength="32" placeholder="Enter password (min 4 chars)" class="w-full bg-slate-950 border border-slate-700 focus:border-emerald-400 rounded-xl px-3 py-2.5 pr-16 font-bold text-white outline-none" />
-            <button id="btn-toggle-pass" type="button" class="absolute right-2 px-2 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-[10px] font-bold text-slate-300 cursor-pointer">Show</button>
+        <div class="grid grid-cols-1 md:grid-cols-2 gap-3">
+          <div class="arena-subcard p-3 space-y-2">
+            <h4 class="font-['Impact','Arial_Black',sans-serif] text-lg text-lime-300 tracking-wide">TODAY'S 3 ROTATING BOUNTIES</h4>
+            <div id="daily-bounties-list" class="flex flex-col gap-2"></div>
+          </div>
+          <div class="arena-subcard p-3 space-y-2">
+            <h4 class="font-['Impact','Arial_Black',sans-serif] text-lg text-amber-300 tracking-wide">CAREER MEDALS &amp; SECRET UNLOCKS</h4>
+            <div id="career-medals-list" class="flex flex-col gap-2"></div>
           </div>
         </div>
-        <div id="auth-register-color-wrap" class="hidden flex items-center justify-between bg-slate-950/70 border border-slate-800 rounded-xl px-3 py-2">
-          <label for="auth-reg-color" class="text-[11px] font-bold text-slate-300">Default Tank Color</label>
-          <input id="auth-reg-color" type="color" value="#16a34a" class="w-8 h-6 rounded cursor-pointer bg-transparent border-0" />
+      </div>
+    </div>
+
+    <!-- ==================== 10. ROUND SUMMARY / MATCH PODIUM MODAL ==================== -->
+    <div id="round-modal" class="hidden fixed inset-0 z-40 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="arena-panel max-w-lg w-full p-5 text-center space-y-3">
+        <div id="round-modal-icon" class="text-4xl">🏆</div>
+        <h3 id="round-modal-title" class="font-['Impact','Arial_Black',sans-serif] text-3xl text-amber-300 tracking-wide">ROUND COMPLETE</h3>
+        <p id="round-modal-sub" class="text-xs sm:text-sm font-bold text-slate-200"></p>
+        <div id="round-podium-visual" class="hidden grid grid-cols-3 items-end gap-2 bg-slate-900/90 border border-slate-700 rounded-xl p-3 pt-4"></div>
+        <div id="round-mvp-strip" class="hidden flex flex-wrap justify-center gap-1.5 text-[10.5px] font-black"></div>
+        <div id="round-modal-standings" class="bg-slate-900/90 border border-slate-700 rounded-xl p-3 space-y-1.5 text-left text-xs font-black text-white"></div>
+        <div id="victory-chest-box" class="hidden bg-amber-500/15 border border-amber-400/60 rounded-xl p-3 flex items-center justify-between gap-2">
+          <div class="text-left">
+            <div class="font-black text-xs text-amber-300">🎁 VICTORY CHEST EARNED!</div>
+            <div id="victory-chest-desc" class="text-[11px] font-bold text-amber-100">Tap to crack open bonus coins!</div>
+          </div>
+          <button id="btn-open-chest" type="button" class="px-3.5 py-2 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer shadow">OPEN CHEST</button>
         </div>
-        <div id="auth-error-msg" class="hidden text-rose-400 font-bold text-xs bg-rose-950/40 border border-rose-500/40 rounded-lg px-3 py-2"></div>
-      </div>
-
-      <button id="btn-auth-submit" type="button" class="ui-cta-btn w-full py-2.5 text-xl tracking-wider cursor-pointer">LOG IN</button>
-    </div>
-  </div>
-
-  <!-- ==================== ROUND / MATCH SUMMARY MODAL ==================== -->
-  <div id="round-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-slate-900 border border-amber-400/50 rounded-2xl p-6 text-center space-y-4 shadow-2xl">
-      <div id="round-modal-icon" class="text-4xl">🏆</div>
-      <h3 id="round-modal-title" class="text-2xl font-black text-white">ROUND COMPLETE</h3>
-      <p id="round-modal-sub" class="text-sm text-amber-200 font-semibold"></p>
-
-      <div id="round-podium-visual" class="hidden grid grid-cols-3 gap-2 items-end pt-2 px-2"></div>
-      <div id="round-mvp-strip" class="hidden flex flex-wrap justify-center gap-1.5 text-[11px] font-black"></div>
-
-      <div id="victory-chest-box" class="hidden bg-amber-500/15 border border-amber-400/60 rounded-xl p-3 space-y-2">
-        <div id="victory-chest-desc" class="text-xs font-black text-amber-200">🎁 Champion Victory Chest Ready!</div>
-        <button id="btn-open-chest" type="button" class="px-4 py-1.5 rounded-lg bg-amber-500 hover:bg-amber-400 text-slate-950 font-black text-xs cursor-pointer">OPEN CHEST</button>
-      </div>
-
-      <div id="round-modal-standings" class="bg-slate-950/80 border border-slate-800 rounded-xl p-3 text-left space-y-1.5 text-xs font-bold"></div>
-      <div class="flex flex-col sm:flex-row gap-2">
-        <button id="btn-round-rematch" type="button" class="hidden flex-1 py-2.5 text-lg rounded-xl bg-sky-600 hover:bg-sky-500 text-white font-black tracking-wider cursor-pointer">PLAY AGAIN</button>
-        <button id="btn-round-next" type="button" class="ui-cta-btn flex-1 py-2.5 text-xl sm:text-2xl tracking-wider cursor-pointer">NEXT ROUND</button>
+        <div class="flex gap-2">
+          <button id="btn-round-rematch" type="button" class="hidden ui-pill-btn flex-1 py-2.5 text-base tracking-wider cursor-pointer">
+            🔄 REMATCH
+          </button>
+          <button id="btn-round-next" type="button" class="ui-cta-btn flex-1 py-2.5 text-2xl tracking-wider cursor-pointer">
+            NEXT ROUND
+          </button>
+        </div>
       </div>
     </div>
-  </div>
 
-  <!-- ==================== ONLINE MATCH ABORTED MODAL ==================== -->
-  <div id="match-aborted-modal" class="hidden fixed inset-0 z-50 bg-slate-950/85 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-md bg-slate-900 border border-rose-500/50 rounded-2xl p-6 text-center space-y-4 shadow-2xl">
-      <div class="text-4xl">🔌</div>
-      <h3 class="text-xl font-black text-white">Online Match Ended</h3>
-      <p id="match-aborted-reason" class="text-sm text-rose-200 font-semibold">An opponent disconnected. Online matches require at least 2 players.</p>
-      <button id="btn-aborted-ok" type="button" class="ui-cta-btn w-full py-2.5 text-xl tracking-wider cursor-pointer">BACK TO MENU</button>
-    </div>
-  </div>
-
-  <!-- ==================== HOW TO PLAY MODAL ==================== -->
-  <div id="help-modal" class="hidden fixed inset-0 z-50 bg-slate-950/80 backdrop-blur-sm flex items-center justify-center p-4">
-    <div class="w-full max-w-lg bg-slate-900 border border-slate-700 rounded-2xl p-5 sm:p-6 shadow-2xl space-y-4 max-h-[88vh] overflow-y-auto">
-      <div class="flex items-center justify-between border-b border-slate-800 pb-3">
-        <h3 class="text-lg font-black text-white">How to Play TANKS</h3>
-        <button id="btn-close-help" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 text-xs font-bold text-slate-300 cursor-pointer">✕</button>
+    <!-- ==================== 10B. TROPHY ROAD MODAL ==================== -->
+    <div id="trophy-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-3 overflow-y-auto">
+      <div class="arena-panel max-w-2xl w-full p-4 sm:p-5 flex flex-col gap-3 max-h-[88vh] overflow-y-auto">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2.5">
+          <div>
+            <h3 class="font-['Impact','Arial_Black',sans-serif] text-2xl sm:text-3xl text-amber-300 tracking-wide leading-none">COMMANDER TROPHY ROAD</h3>
+            <p id="trophy-road-sub" class="text-[11px] font-bold text-slate-300 mt-1">Win matches (+30 🏆) to climb divisions and claim milestone chests!</p>
+          </div>
+          <button id="btn-close-trophy" type="button" class="px-3.5 py-1.5 rounded-xl bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-black text-xs cursor-pointer">Close ✓</button>
+        </div>
+        <div id="trophy-road-list" class="flex flex-col gap-2"></div>
       </div>
-      <ul class="space-y-2.5 text-xs sm:text-sm text-slate-300 leading-relaxed">
-        <li><strong class="text-amber-300">1. Buy Gear:</strong> Spend match cash in the Armory Shop on missiles, cluster/volcano/laser/nuke ordnance, shields, fuel, parachutes, repair kits, and teleports.</li>
-        <li><strong class="text-emerald-300">2. Aim &amp; Fire:</strong> Drag directly on the battlefield, use the top Power/Angle bars, or use keyboard/mobile controls. Watch the wind indicator!</li>
-        <li><strong class="text-sky-300">3. Online Play:</strong> Create an online lobby to get a 5-letter code and shareable invite link, or join an open public lobby.</li>
-      </ul>
     </div>
+
+    <!-- ==================== 11. ONLINE HELP MODAL ==================== -->
+    <div id="help-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="arena-panel max-w-md w-full p-5 space-y-2.5 text-xs text-slate-200">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+          <h3 class="font-['Impact','Arial_Black',sans-serif] text-2xl text-amber-300 tracking-wide">HOW TO PLAY ONLINE</h3>
+          <button id="btn-close-help" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-black cursor-pointer">X</button>
+        </div>
+        <p class="font-semibold leading-relaxed">
+          1. <b class="text-white">Create Your Account:</b> Click <b class="text-lime-300">Login</b> at the top-left to protect your cash, trophies, daily bounties &amp; unlocked chassis.
+        </p>
+        <p class="font-semibold leading-relaxed">
+          2. <b class="text-white">Create Online Lobby:</b> Tap <b class="text-emerald-300">Host Online</b> to get a 5-letter Room Code &amp; shareable link. Your lobby also appears automatically in <b class="text-purple-300">Join Lobby</b> when Public is ticked.
+        </p>
+        <p class="font-semibold leading-relaxed">
+          3. <b class="text-white">Install on Mobile (PWA):</b> Open your GitHub Pages link on Android or iPhone and tap <b class="text-amber-300">Add to Home Screen</b> to run full-screen like a native app!
+        </p>
+      </div>
+    </div>
+
+    <!-- ==================== 12. COMMANDER ACCOUNT LOGIN / REGISTER MODAL ==================== -->
+    <div id="auth-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="arena-panel max-w-md w-full p-5 space-y-3">
+        <div class="flex items-center justify-between border-b border-slate-700/70 pb-2">
+          <div>
+            <h3 class="font-['Impact','Arial_Black',sans-serif] text-2xl text-amber-300 tracking-wide">COMMANDER ACCOUNT</h3>
+            <p class="text-[10.5px] font-bold text-slate-300">Sign in or register to protect cash, trophies, paint &amp; upgrades</p>
+          </div>
+          <button id="btn-close-auth" type="button" class="px-2.5 py-1 rounded-lg bg-slate-800 hover:bg-slate-700 border border-slate-600 text-white font-black text-xs cursor-pointer">X</button>
+        </div>
+
+        <div class="grid grid-cols-2 gap-1.5 bg-slate-900 p-1 rounded-xl border border-slate-700 text-xs font-black">
+          <button id="tab-auth-login" type="button" class="py-1.5 rounded-lg bg-emerald-600 text-white cursor-pointer">🔑 LOG IN</button>
+          <button id="tab-auth-register" type="button" class="py-1.5 rounded-lg text-slate-300 cursor-pointer">🎖️ CREATE ACCOUNT</button>
+        </div>
+
+        <div class="space-y-2.5 text-xs font-black text-slate-200">
+          <label class="flex flex-col gap-1">
+            <span>COMMANDER USERNAME</span>
+            <input id="auth-username" type="text" maxlength="16" placeholder="e.g. Jack"
+              class="bg-slate-950 border-2 border-slate-700 focus:border-amber-400 rounded-xl px-3 py-2 font-bold text-sm text-white outline-none" />
+          </label>
+          <label class="flex flex-col gap-1">
+            <span id="auth-pass-label">PASSWORD</span>
+            <div class="flex items-center bg-slate-950 border-2 border-slate-700 focus-within:border-amber-400 rounded-xl overflow-hidden">
+              <input id="auth-password" type="password" maxlength="32" placeholder="Enter password"
+                class="flex-1 px-3 py-2 font-bold text-sm text-white bg-transparent outline-none" />
+              <button id="btn-toggle-pass" type="button" class="px-2.5 py-2 text-[11px] font-black text-amber-300 cursor-pointer">Show</button>
+            </div>
+          </label>
+          <div id="auth-register-color-wrap" class="hidden flex items-center justify-between bg-slate-800/80 border border-slate-700 rounded-xl px-3 py-2">
+            <span>STARTING TANK PAINT</span>
+            <input id="auth-reg-color" type="color" value="#16a34a" class="w-9 h-7 rounded border border-slate-600 bg-transparent cursor-pointer" />
+          </div>
+          <div id="auth-error-msg" class="hidden text-red-200 bg-red-950/90 border border-red-500/60 rounded-xl px-3 py-1.5 text-[11px]"></div>
+        </div>
+
+        <button id="btn-auth-submit" type="button" class="ui-cta-btn w-full py-2.5 text-xl tracking-wider cursor-pointer">
+          LOG IN
+        </button>
+      </div>
+    </div>
+
+    <!-- ==================== 13. ONLINE MATCH ABORTED MODAL ==================== -->
+    <div id="match-aborted-modal" class="hidden fixed inset-0 z-50 bg-black/80 backdrop-blur-xs flex items-center justify-center p-4">
+      <div class="arena-panel max-w-md w-full p-5 text-center space-y-3">
+        <div class="text-4xl">📡</div>
+        <h3 class="font-['Impact','Arial_Black',sans-serif] text-2xl text-amber-300 tracking-wide">ONLINE MATCH ENDED</h3>
+        <p id="match-aborted-reason" class="text-xs sm:text-sm font-bold text-slate-200">
+          An opponent disconnected. Online matches require at least 2 players to continue.
+        </p>
+        <button id="btn-aborted-ok" type="button" class="ui-cta-btn w-full py-2.5 text-xl tracking-wider cursor-pointer">
+          RETURN TO MENU
+        </button>
+      </div>
+    </div>
+
+    <!-- Non-blocking Toast Banner -->
+    <div id="toast-banner" class="hidden fixed bottom-5 left-1/2 -translate-x-1/2 z-50 px-4 py-2 rounded-full bg-slate-950/95 text-amber-300 text-xs font-black tracking-wide shadow-xl border border-amber-400/50 text-center max-w-[90vw]"></div>
   </div>
 
   <script type="module" src="./js/main.js"></script>
