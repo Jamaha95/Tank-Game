@@ -1,4 +1,4 @@
-// js/renderer.js — Safe Stage 2–5 battlefield renderer without per-frame ctx.filter freeze
+// js/renderer.js — Phase 1 Graphics Overhaul & Volcano Biome Prototype (Freeze-safe, WebGL-style lighting & bloom)
 import { STAGE_W, STAGE_H } from './catalogs.js';
 
 export const sfx = {
@@ -79,6 +79,7 @@ export const sfx = {
   }
 };
 
+/* ==================== PROCEDURAL SURFACE GRAIN & FAST GLOW BUFFER ==================== */
 let grainPattern = null;
 function getGrainPattern(ctx) {
   if (grainPattern) return grainPattern;
@@ -93,7 +94,7 @@ function getGrainPattern(ctx) {
       img.data[i] = v;
       img.data[i + 1] = v;
       img.data[i + 2] = v;
-      img.data[i + 3] = 16;
+      img.data[i + 3] = 18;
     }
     octx.putImageData(img, 0, 0);
     grainPattern = ctx.createPattern(off, 'repeat');
@@ -129,22 +130,22 @@ function renderBloomPass(targetCtx, state, t) {
   bctx.globalCompositeOperation = 'lighter';
 
   (state.projectiles || []).forEach(proj => {
-    const g = bctx.createRadialGradient(proj.x, proj.y, 1, proj.x, proj.y, 34);
-    g.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
-    g.addColorStop(0.45, proj.weap?.color || '#f97316');
+    const g = bctx.createRadialGradient(proj.x, proj.y, 1, proj.x, proj.y, 38);
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.9)');
+    g.addColorStop(0.4, proj.weap?.color || '#f97316');
     g.addColorStop(1, 'rgba(249, 115, 22, 0)');
     bctx.fillStyle = g;
     bctx.beginPath();
-    bctx.arc(proj.x, proj.y, 34, 0, Math.PI * 2);
+    bctx.arc(proj.x, proj.y, 38, 0, Math.PI * 2);
     bctx.fill();
   });
 
   (state.explosions || []).forEach(ex => {
     const p = Math.min(1, ex.t / (ex.dur || 0.4));
-    const r = Math.max(8, ex.maxR * Math.sin(p * Math.PI) * 1.55);
+    const r = Math.max(10, ex.maxR * Math.sin(p * Math.PI) * 1.7);
     const g = bctx.createRadialGradient(ex.x, ex.y, 2, ex.x, ex.y, r);
-    g.addColorStop(0, 'rgba(255, 255, 255, 0.8)');
-    g.addColorStop(0.45, ex.isDirt ? '#a3e635' : ex.isLaser ? '#22d3ee' : '#fde047');
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+    g.addColorStop(0.4, ex.isDirt ? '#a3e635' : ex.isLaser ? '#22d3ee' : '#fde047');
     g.addColorStop(1, 'rgba(249, 115, 22, 0)');
     bctx.fillStyle = g;
     bctx.beginPath();
@@ -152,20 +153,35 @@ function renderBloomPass(targetCtx, state, t) {
     bctx.fill();
   });
 
-  if (typeof state.hazardY === 'number' && state.hazardY < STAGE_H) {
-    const lg = bctx.createLinearGradient(0, state.hazardY - 22, 0, state.hazardY + 30);
+  const lavaLine = (typeof state.hazardY === 'number' && state.hazardY < STAGE_H)
+    ? state.hazardY
+    : (state.biome === 'volcano' ? STAGE_H - 26 : STAGE_H + 60);
+
+  if (lavaLine < STAGE_H) {
+    const lg = bctx.createLinearGradient(0, lavaLine - 34, 0, STAGE_H);
     lg.addColorStop(0, 'rgba(254, 240, 138, 0)');
-    lg.addColorStop(0.5, 'rgba(251, 146, 60, 0.65)');
-    lg.addColorStop(1, 'rgba(239, 68, 68, 0)');
+    lg.addColorStop(0.45, 'rgba(251, 146, 60, 0.72)');
+    lg.addColorStop(1, 'rgba(220, 38, 38, 0.45)');
     bctx.fillStyle = lg;
-    bctx.fillRect(0, state.hazardY - 22, STAGE_W, 52);
+    bctx.fillRect(0, lavaLine - 34, STAGE_W, STAGE_H - (lavaLine - 34));
   }
+
+  (state.portals || []).forEach(pt => {
+    const g = bctx.createRadialGradient(pt.x, pt.y, 2, pt.x, pt.y, 44);
+    g.addColorStop(0, 'rgba(255, 255, 255, 0.85)');
+    g.addColorStop(0.5, pt.color || '#38bdf8');
+    g.addColorStop(1, 'rgba(56, 189, 248, 0)');
+    bctx.fillStyle = g;
+    bctx.beginPath();
+    bctx.arc(pt.x, pt.y, 44, 0, Math.PI * 2);
+    bctx.fill();
+  });
 
   bctx.restore();
 
   targetCtx.save();
   targetCtx.globalCompositeOperation = 'lighter';
-  targetCtx.globalAlpha = 0.42 + Math.sin(t * 4) * 0.03;
+  targetCtx.globalAlpha = 0.48 + Math.sin(t * 4) * 0.04;
   targetCtx.drawImage(bc, 0, 0, STAGE_W, STAGE_H);
   targetCtx.restore();
 }
@@ -193,13 +209,14 @@ function makeArmorGradient(ctx, color, skinId, topY, botY) {
     g.addColorStop(0.5, '#0f172a');
     g.addColorStop(1, '#020617');
   } else {
-    g.addColorStop(0, shadeHex(color, 72));
-    g.addColorStop(0.4, color);
-    g.addColorStop(1, shadeHex(color, -75));
+    g.addColorStop(0, shadeHex(color, 78));
+    g.addColorStop(0.38, color);
+    g.addColorStop(1, shadeHex(color, -80));
   }
   return g;
 }
 
+/* ==================== 2.5D TANK MODELS, SUSPENSION, RECOIL & DAMAGE ==================== */
 export function drawTankPreview(
   ctx,
   x,
@@ -221,6 +238,7 @@ export function drawTankPreview(
 
   const snowLevel = Math.max(0, Math.min(1, env.snow || 0));
   const sandLevel = Math.max(0, Math.min(1, env.sand || 0));
+  const magmaGlow = Math.max(0, Math.min(1, env.magmaGlow || 0));
   const hpRatio = typeof env.hpRatio === 'number' ? Math.max(0, Math.min(1, env.hpRatio)) : 1;
   const armorLevel = env.armorLevel || 0;
   const hasEngineUpgrade = Boolean(env.hasEngineUpgrade);
@@ -228,11 +246,27 @@ export function drawTankPreview(
   const now = performance.now();
   const t = now * 0.001;
 
-  ctx.fillStyle = 'rgba(2, 6, 23, 0.55)';
+  // Ground contact shadow
+  ctx.fillStyle = 'rgba(2, 6, 23, 0.62)';
   ctx.beginPath();
-  ctx.ellipse(0, 4.5, 27, 6, 0, 0, Math.PI * 2);
+  ctx.ellipse(0, 4.8, 28, 6.2, 0, 0, Math.PI * 2);
   ctx.fill();
 
+  // Warm underglow reflection in Volcano biome
+  if (magmaGlow > 0.05) {
+    ctx.save();
+    ctx.globalCompositeOperation = 'lighter';
+    const ug = ctx.createRadialGradient(0, 2, 2, 0, 2, 30);
+    ug.addColorStop(0, `rgba(251, 146, 60, ${0.35 * magmaGlow})`);
+    ug.addColorStop(1, 'rgba(251, 146, 60, 0)');
+    ctx.fillStyle = ug;
+    ctx.beginPath();
+    ctx.arc(0, 2, 30, 0, Math.PI * 2);
+    ctx.fill();
+    ctx.restore();
+  }
+
+  // Visible Engine / Mobility Booster Pack on Rear Hull
   if (hasEngineUpgrade || chassisId === 'viper' || chassisId === 'valkyrie') {
     ctx.fillStyle = '#334155';
     ctx.strokeStyle = '#090d16';
@@ -246,9 +280,19 @@ export function drawTankPreview(
     ctx.fillRect(-26 - (isActiveTurn ? 2 : 0), -10.5, isActiveTurn ? 3.5 : 1.8, 4);
   }
 
+  // Subtle engine exhaust puff on active tank
+  if (isActiveTurn) {
+    const exT = (t * 1.8) % 1;
+    ctx.fillStyle = `rgba(203, 213, 225, ${0.32 * (1 - exT)})`;
+    ctx.beginPath();
+    ctx.arc(-22 - exT * 10, -11 - exT * 14, 2 + exT * 3.5, 0, Math.PI * 2);
+    ctx.fill();
+  }
+
   const idleSway = isActiveTurn && recoil === 0 ? Math.sin(t * 3.2) * 0.8 : 0;
   const effectiveAngle = angleDeg + idleSway;
 
+  // 1. BARREL SYSTEM
   ctx.save();
   const pivotY = (chassisId === 'goliath' || chassisId === 'mammoth' || chassisId === 'inferno') ? -16.5 : -14;
   ctx.translate(0, pivotY);
@@ -257,7 +301,7 @@ export function drawTankPreview(
 
   const drawGun = (yShift, len, thick, tipCol) => {
     const bg = ctx.createLinearGradient(0, yShift - thick / 2, 0, yShift + thick / 2);
-    bg.addColorStop(0, '#e2e8f0');
+    bg.addColorStop(0, '#f1f5f9');
     bg.addColorStop(0.4, '#334155');
     bg.addColorStop(1, '#020617');
     ctx.fillStyle = bg;
@@ -300,18 +344,19 @@ export function drawTankPreview(
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
     const fLen = chassisId === 'spectre' ? 32 : 24;
-    const fg = ctx.createRadialGradient(fLen, 0, 2, fLen + 10, 0, 22);
+    const fg = ctx.createRadialGradient(fLen, 0, 2, fLen + 10, 0, 24);
     fg.addColorStop(0, '#ffffff');
     fg.addColorStop(0.4, chassisId === 'spectre' ? '#38bdf8' : '#fde047');
     fg.addColorStop(1, 'rgba(249, 115, 22, 0)');
     ctx.fillStyle = fg;
     ctx.beginPath();
-    ctx.arc(fLen + 6, 0, 22, 0, Math.PI * 2);
+    ctx.arc(fLen + 6, 0, 24, 0, Math.PI * 2);
     ctx.fill();
     ctx.restore();
   }
   ctx.restore();
 
+  // 2. TURRET & HULL SILHOUETTE
   ctx.strokeStyle = '#090d16';
   ctx.lineWidth = 1.7;
 
@@ -451,6 +496,7 @@ export function drawTankPreview(
     ctx.fill();
   }
 
+  // Visible Extra Armor Plates when Upgraded
   if (armorLevel > 0) {
     ctx.fillStyle = '#94a3b8';
     ctx.strokeStyle = '#0f172a';
@@ -466,6 +512,7 @@ export function drawTankPreview(
     }
   }
 
+  // Visible Battle Damage Cracks & Hull Fire below 65% HP (clears on repair!)
   if (hpRatio < 0.65) {
     const dmgIntensity = Math.min(1, (0.65 - hpRatio) / 0.55);
     ctx.save();
@@ -519,6 +566,7 @@ export function drawTankPreview(
     ctx.fillRect(-16, -6.4, 32, 2.2);
   }
 
+  // 3. TREADS OR ANTI-GRAVITY THRUSTERS
   if (chassisId === 'valkyrie') {
     const hoverPulse = 0.7 + 0.3 * Math.sin(now * 0.01);
     const glow = ctx.createLinearGradient(0, -4, 0, 8);
@@ -905,13 +953,25 @@ function drawBiomeFoliage(ctx, biome, x, y, sc, wind = 0, t = 0) {
     ctx.roundRect(6.5, -19, 3.5, 8, 2);
     ctx.fill();
   } else if (biome === 'volcano') {
-    ctx.fillStyle = '#292524';
+    // Jagged basalt spire with glowing magma fissure
+    ctx.fillStyle = '#1c1917';
+    ctx.strokeStyle = '#09090b';
+    ctx.lineWidth = 1.3;
     ctx.beginPath();
-    ctx.moveTo(-7, 0);
-    ctx.lineTo(-2 + sway * 0.2, -22);
-    ctx.lineTo(5, 0);
+    ctx.moveTo(-9, 0);
+    ctx.lineTo(-3 + sway * 0.15, -24);
+    ctx.lineTo(4, -14);
+    ctx.lineTo(8, 0);
     ctx.closePath();
     ctx.fill();
+    ctx.stroke();
+
+    ctx.strokeStyle = '#fb923c';
+    ctx.lineWidth = 1.2;
+    ctx.beginPath();
+    ctx.moveTo(-2, -3);
+    ctx.lineTo(-1, -15);
+    ctx.stroke();
   } else {
     ctx.fillStyle = '#451a03';
     ctx.fillRect(-2.5, -8, 5, 8);
@@ -941,6 +1001,63 @@ function drawBiomeFoliage(ctx, biome, x, y, sc, wind = 0, t = 0) {
   ctx.restore();
 }
 
+/* ==================== SHOWCASE VOLCANO CALDERA & BIOME ATMOSPHERE ==================== */
+function renderVolcanoCalderaBackdrop(ctx, t, wind) {
+  const vx = STAGE_W * 0.68;
+  const baseY = 540;
+  const peakY = 235;
+
+  // Massive volcanic cone silhouette
+  const coneGrad = ctx.createLinearGradient(0, peakY, 0, baseY);
+  coneGrad.addColorStop(0, '#451a03');
+  coneGrad.addColorStop(0.45, '#291512');
+  coneGrad.addColorStop(1, '#140c0b');
+  ctx.fillStyle = coneGrad;
+  ctx.beginPath();
+  ctx.moveTo(vx - 390, baseY);
+  ctx.lineTo(vx - 62, peakY);
+  ctx.lineTo(vx - 18, peakY + 14);
+  ctx.lineTo(vx + 22, peakY + 12);
+  ctx.lineTo(vx + 64, peakY);
+  ctx.lineTo(vx + 410, baseY);
+  ctx.closePath();
+  ctx.fill();
+
+  // Glowing crater lip & magma rivers down the slopes
+  ctx.save();
+  ctx.globalCompositeOperation = 'lighter';
+  const craterGlow = ctx.createRadialGradient(vx, peakY + 4, 4, vx, peakY - 12, 130);
+  craterGlow.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
+  craterGlow.addColorStop(0.4, 'rgba(249, 115, 22, 0.52)');
+  craterGlow.addColorStop(1, 'rgba(239, 68, 68, 0)');
+  ctx.fillStyle = craterGlow;
+  ctx.beginPath();
+  ctx.arc(vx, peakY - 10, 130, 0, Math.PI * 2);
+  ctx.fill();
+
+  ctx.strokeStyle = 'rgba(251, 146, 60, 0.72)';
+  ctx.lineWidth = 3;
+  ctx.beginPath();
+  ctx.moveTo(vx - 26, peakY + 10);
+  ctx.quadraticCurveTo(vx - 85, peakY + 95, vx - 140, peakY + 195);
+  ctx.moveTo(vx + 28, peakY + 10);
+  ctx.quadraticCurveTo(vx + 95, peakY + 110, vx + 165, peakY + 215);
+  ctx.stroke();
+  ctx.restore();
+
+  // Rising volcanic smoke & ash plume from caldera
+  for (let i = 0; i < 8; i++) {
+    const p = ((t * 0.22 + i / 8) % 1);
+    const px = vx + Math.sin(t * 1.4 + i) * 18 + p * wind * 2.2;
+    const py = peakY - 10 - p * 185;
+    const r = 18 + p * 46;
+    ctx.fillStyle = `rgba(28, 25, 23, ${0.42 * (1 - p)})`;
+    ctx.beginPath();
+    ctx.arc(px, py, r, 0, Math.PI * 2);
+    ctx.fill();
+  }
+}
+
 function renderBiomeAtmosphere(ctx, state, t, wind) {
   if (!ctx || !state || state.quality === 'low') return;
 
@@ -967,19 +1084,19 @@ function renderBiomeAtmosphere(ctx, state, t, wind) {
     ctx.restore();
   } else if (state.biome === 'volcano') {
     ctx.save();
-    const heat = ctx.createLinearGradient(0, STAGE_H * 0.55, 0, STAGE_H);
+    const heat = ctx.createLinearGradient(0, STAGE_H * 0.48, 0, STAGE_H);
     heat.addColorStop(0, 'rgba(249, 115, 22, 0)');
-    heat.addColorStop(1, 'rgba(249, 115, 22, 0.18)');
+    heat.addColorStop(1, 'rgba(249, 115, 22, 0.22)');
     ctx.fillStyle = heat;
-    ctx.fillRect(0, STAGE_H * 0.55, STAGE_W, STAGE_H * 0.45);
+    ctx.fillRect(0, STAGE_H * 0.48, STAGE_W, STAGE_H * 0.52);
 
-    for (let i = 0; i < 20; i++) {
-      const ex = (((i * 151 + Math.sin(t * 1.8 + i) * 32 + wind * 0.4) % STAGE_W) + STAGE_W) % STAGE_W;
-      const ey = STAGE_H - ((t * 48 + i * 41) % (STAGE_H * 0.85));
+    for (let i = 0; i < 28; i++) {
+      const ex = (((i * 151 + Math.sin(t * 1.8 + i) * 36 + t * wind * 0.9) % STAGE_W) + STAGE_W) % STAGE_W;
+      const ey = STAGE_H - ((t * 54 + i * 37) % (STAGE_H * 0.88));
       const isAsh = i % 3 === 0;
-      ctx.fillStyle = isAsh ? 'rgba(68, 64, 60, 0.65)' : 'rgba(251, 146, 60, 0.85)';
+      ctx.fillStyle = isAsh ? 'rgba(41, 37, 36, 0.72)' : (i % 2 === 0 ? 'rgba(251, 146, 60, 0.9)' : 'rgba(254, 240, 138, 0.85)');
       ctx.beginPath();
-      ctx.arc(ex, ey, isAsh ? 2.8 : 2.1, 0, Math.PI * 2);
+      ctx.arc(ex, ey, isAsh ? 3.1 : 2.2, 0, Math.PI * 2);
       ctx.fill();
     }
     ctx.restore();
@@ -1014,6 +1131,7 @@ export function renderBattlefieldScene(canvas, state) {
   const scaleY = ch / STAGE_H;
   const now = performance.now();
   const t = now * 0.001;
+  const wind = state.wind || 0;
 
   ctx.save();
   ctx.scale(scaleX, scaleY);
@@ -1025,12 +1143,13 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.translate(-(state.camX || STAGE_W / 2), -(state.camY || STAGE_H / 2));
   }
 
+  // 1. Dynamic Sky Gradient per Biome
   const sky = ctx.createLinearGradient(0, 0, 0, STAGE_H);
   if (state.biome === 'volcano') {
-    sky.addColorStop(0, '#140508');
-    sky.addColorStop(0.45, '#7f1d1d');
-    sky.addColorStop(0.84, '#ea580c');
-    sky.addColorStop(1, '#fed7aa');
+    sky.addColorStop(0, '#0f0306');
+    sky.addColorStop(0.38, '#6b1414');
+    sky.addColorStop(0.76, '#dc2626');
+    sky.addColorStop(1, '#fb923c');
   } else if (state.biome === 'arctic') {
     sky.addColorStop(0, '#041024');
     sky.addColorStop(0.48, '#0369a1');
@@ -1050,6 +1169,7 @@ export function renderBattlefieldScene(canvas, state) {
   ctx.fillStyle = sky;
   ctx.fillRect(0, 0, STAGE_W, STAGE_H);
 
+  // Storm Lightning Bolt & Sky Flash
   if (state.weather === 'rain' && state.quality !== 'low') {
     const boltCycle = t % 5.2;
     if (boltCycle < 0.22) {
@@ -1072,6 +1192,7 @@ export function renderBattlefieldScene(canvas, state) {
     }
   }
 
+  // Arctic Aurora Borealis
   if (state.biome === 'arctic') {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -1093,6 +1214,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
+  // Volumetric Sun Disc & Halo
   if (typeof state.sunX === 'number') {
     ctx.save();
     ctx.globalCompositeOperation = 'lighter';
@@ -1107,6 +1229,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
+  // 2. 4-Layer Parallax Horizons + Erupting Volcano Caldera + Atmospheric Haze
   ctx.fillStyle = state.biome === 'volcano' ? 'rgba(92, 28, 22, 0.26)' : 'rgba(255, 255, 255, 0.10)';
   ctx.beginPath();
   ctx.moveTo(0, STAGE_H);
@@ -1117,6 +1240,10 @@ export function renderBattlefieldScene(canvas, state) {
   ctx.lineTo(STAGE_W, STAGE_H);
   ctx.closePath();
   ctx.fill();
+
+  if (state.biome === 'volcano') {
+    renderVolcanoCalderaBackdrop(ctx, t, wind);
+  }
 
   ctx.fillStyle = state.biome === 'volcano' ? 'rgba(68, 22, 18, 0.48)' : 'rgba(15, 38, 72, 0.34)';
   ctx.beginPath();
@@ -1142,14 +1269,15 @@ export function renderBattlefieldScene(canvas, state) {
 
   const depthMist = ctx.createLinearGradient(0, 390, 0, 560);
   depthMist.addColorStop(0, 'rgba(226, 232, 240, 0)');
-  depthMist.addColorStop(1, state.biome === 'volcano' ? 'rgba(234, 88, 12, 0.14)' : 'rgba(186, 230, 253, 0.14)');
+  depthMist.addColorStop(1, state.biome === 'volcano' ? 'rgba(234, 88, 12, 0.16)' : 'rgba(186, 230, 253, 0.14)');
   ctx.fillStyle = depthMist;
   ctx.fillRect(0, 390, STAGE_W, 170);
 
+  // Soft Volumetric Shaded Clouds
   (state.clouds || []).forEach(c => {
     const sc = c.scale || 1;
     ctx.save();
-    ctx.fillStyle = 'rgba(148, 163, 184, 0.28)';
+    ctx.fillStyle = state.biome === 'volcano' ? 'rgba(41, 37, 36, 0.42)' : 'rgba(148, 163, 184, 0.28)';
     ctx.beginPath();
     ctx.arc(c.x - 24 * sc, c.y + 4 * sc, 20 * sc, 0, Math.PI * 2);
     ctx.arc(c.x, c.y + 2 * sc, 26 * sc, 0, Math.PI * 2);
@@ -1157,8 +1285,13 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.fill();
 
     const cg = ctx.createLinearGradient(0, c.y - 26 * sc, 0, c.y + 12 * sc);
-    cg.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
-    cg.addColorStop(1, 'rgba(226, 232, 240, 0.25)');
+    if (state.biome === 'volcano') {
+      cg.addColorStop(0, 'rgba(120, 113, 108, 0.65)');
+      cg.addColorStop(1, 'rgba(251, 146, 60, 0.22)');
+    } else {
+      cg.addColorStop(0, 'rgba(255, 255, 255, 0.72)');
+      cg.addColorStop(1, 'rgba(226, 232, 240, 0.25)');
+    }
     ctx.fillStyle = cg;
     ctx.beginPath();
     ctx.arc(c.x - 26 * sc, c.y, 18 * sc, 0, Math.PI * 2);
@@ -1169,7 +1302,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  const wind = state.wind || 0;
+  // Live Wind Ribbons & Sandstorm Haze
   if (Math.abs(wind) >= 4 && state.quality !== 'low') {
     ctx.save();
     const wDir = wind > 0 ? 1 : -1;
@@ -1196,6 +1329,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
+  // Birds
   ctx.strokeStyle = 'rgba(15, 23, 42, 0.6)';
   ctx.lineWidth = 1.8;
   (state.birds || []).forEach(b => {
@@ -1207,6 +1341,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.stroke();
   });
 
+  // 3. Textured 2.5D Destructible Terrain + Subsurface Magma Veins + Foliage + Craters
   const terrain = state.terrain;
   const maxTx = terrain ? terrain.length - 1 : -1;
   if (terrain && maxTx > 0) {
@@ -1223,8 +1358,9 @@ export function renderBattlefieldScene(canvas, state) {
       tGrad.addColorStop(1, '#451a03');
     } else if (state.biome === 'volcano') {
       tGrad.addColorStop(0, '#57534e');
-      tGrad.addColorStop(0.24, '#292524');
-      tGrad.addColorStop(1, '#09090b');
+      tGrad.addColorStop(0.22, '#292524');
+      tGrad.addColorStop(0.72, '#18181b');
+      tGrad.addColorStop(1, '#450a0a');
     } else if (state.biome === 'arctic') {
       tGrad.addColorStop(0, '#f1f5f9');
       tGrad.addColorStop(0.22, '#64748b');
@@ -1270,6 +1406,26 @@ export function renderBattlefieldScene(canvas, state) {
       ctx.closePath();
       ctx.fill();
     });
+
+    // Subsurface Glowing Magma Veins inside Volcano Terrain
+    if (state.biome === 'volcano' && state.quality !== 'low') {
+      ctx.save();
+      const veinAlpha = 0.38 + 0.18 * Math.sin(t * 2.5);
+      ctx.strokeStyle = `rgba(251, 146, 60, ${veinAlpha})`;
+      ctx.lineWidth = 2;
+      ctx.beginPath();
+      for (let vx = 90; vx < maxTx - 90; vx += 170) {
+        const gy = terrain[vx];
+        if (gy < STAGE_H - 95) {
+          ctx.moveTo(vx, gy + 24);
+          ctx.lineTo(vx - 18, gy + 64);
+          ctx.lineTo(vx + 12, gy + 105);
+          ctx.lineTo(vx - 8, STAGE_H);
+        }
+      }
+      ctx.stroke();
+      ctx.restore();
+    }
 
     ctx.fillStyle = 'rgba(255, 255, 255, 0.09)';
     (state.fossils || []).forEach(fs => {
@@ -1332,7 +1488,7 @@ export function renderBattlefieldScene(canvas, state) {
     (state.craters || []).forEach(cr => {
       const start = Math.max(0, cr.x - cr.r);
       const end = Math.min(maxTx, cr.x + cr.r);
-      ctx.strokeStyle = 'rgba(15, 23, 42, 0.9)';
+      ctx.strokeStyle = 'rgba(15, 23, 42, 0.92)';
       ctx.lineWidth = 4.5;
       ctx.beginPath();
       for (let x = start; x <= end; x += 2) {
@@ -1345,8 +1501,8 @@ export function renderBattlefieldScene(canvas, state) {
       const cy = terrain[cIdx] || STAGE_H;
       if (cy < STAGE_H - 25) {
         ctx.save();
-        ctx.strokeStyle = 'rgba(251, 146, 60, 0.65)';
-        ctx.lineWidth = 1.6;
+        ctx.strokeStyle = state.biome === 'volcano' ? 'rgba(254, 240, 138, 0.85)' : 'rgba(251, 146, 60, 0.65)';
+        ctx.lineWidth = state.biome === 'volcano' ? 2.1 : 1.6;
         ctx.beginPath();
         ctx.moveTo(cr.x - cr.r * 0.3, cy + 2);
         ctx.lineTo(cr.x - cr.r * 0.55, cy + 22);
@@ -1361,6 +1517,7 @@ export function renderBattlefieldScene(canvas, state) {
 
   renderBiomeAtmosphere(ctx, state, t, wind);
 
+  // Portals & Bumpers
   const pulse = Math.sin(now * 0.006) * 3;
   (state.portals || []).forEach(pt => {
     ctx.save();
@@ -1392,6 +1549,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
+  // Supply Crates
   (state.crates || []).forEach(cr => {
     ctx.save();
     if (!cr.landed) {
@@ -1445,6 +1603,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
+  // Radial Aiming Protractor & Ballistic Trajectory Dots
   const active = state.players && state.players[state.turnIdx];
   if (active && active.hp > 0 && active.type === 'human' && (!state.projectiles || state.projectiles.length === 0)) {
     const rad = (active.angle * Math.PI) / 180;
@@ -1482,7 +1641,7 @@ export function renderBattlefieldScene(canvas, state) {
     let vy = -Math.sin(rad) * speed;
     const dots = 18 + (active.sightBonus || 0) * 6;
     for (let i = 0; i < dots; i++) {
-      vx += (state.wind || 0) * 0.45 * 0.04;
+      vx += wind * 0.45 * 0.04;
       vy += 560 * 0.04;
       px += vx * 0.04;
       py += vy * 0.04;
@@ -1495,6 +1654,7 @@ export function renderBattlefieldScene(canvas, state) {
     }
   }
 
+  // 2.5D Tanks, Wrecks, Magma Underglow & HP Bars
   (state.players || []).forEach(p => {
     if (p.hp <= 0) {
       if (!p.disconnected && typeof p.x === 'number' && typeof p.y === 'number') {
@@ -1517,6 +1677,7 @@ export function renderBattlefieldScene(canvas, state) {
     const tankEnv = {
       snow: state.weather === 'snow' || state.biome === 'arctic' ? 0.9 : 0,
       sand: state.biome === 'desert' || state.biome === 'canyon' ? 0.85 : 0,
+      magmaGlow: state.biome === 'volcano' ? 0.95 : 0,
       hpRatio,
       armorLevel: p.armorLevel || 0,
       hasEngineUpgrade: (p.maxFuel || 250) > 290 || (p.climb || 1.4) > 2.2,
@@ -1577,6 +1738,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
+  // Active Weather Particles
   if (state.weather === 'rain') {
     const rainDrops = Array.isArray(state.weatherParticles) && state.weatherParticles.length > 0
       ? state.weatherParticles
@@ -1623,6 +1785,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   }
 
+  // Projectiles & Distinct Trails
   (state.projectiles || []).forEach(proj => {
     const wType = proj.weap?.type || 'shell';
     if (Array.isArray(proj.trail) && proj.trail.length > 1) {
@@ -1665,6 +1828,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
+  // Shockwaves & Multi-Stage Explosions
   (state.shockwaves || []).forEach(sw => {
     const alpha = Math.max(0, sw.life / (sw.maxLife || 0.42));
     ctx.save();
@@ -1706,6 +1870,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
+  // Particles
   (state.particles || []).forEach(pt => {
     ctx.save();
     ctx.globalAlpha = Math.max(0, pt.life / (pt.maxLife || 1));
@@ -1716,6 +1881,7 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
+  // Floating Texts & Emotes
   (state.floatingTexts || []).forEach(ft => {
     ctx.save();
     ctx.globalAlpha = Math.max(0, ft.life / (ft.maxLife || 1.25));
@@ -1746,14 +1912,19 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.restore();
   });
 
-  if (typeof state.hazardY === 'number' && state.hazardY < STAGE_H) {
+  // Rippling Molten Lava (Ambient Basin Lava in Volcano + Rising Sudden Death Lava)
+  const effectiveHazardY = (typeof state.hazardY === 'number' && state.hazardY < STAGE_H)
+    ? state.hazardY
+    : (state.biome === 'volcano' ? STAGE_H - 22 : STAGE_H + 60);
+
+  if (effectiveHazardY < STAGE_H) {
     ctx.save();
-    const hy = state.hazardY;
+    const hy = effectiveHazardY;
     const hg = ctx.createLinearGradient(0, hy - 8, 0, STAGE_H);
-    hg.addColorStop(0, 'rgba(254, 240, 138, 0.92)');
-    hg.addColorStop(0.14, 'rgba(249, 115, 22, 0.85)');
-    hg.addColorStop(0.55, 'rgba(220, 38, 38, 0.88)');
-    hg.addColorStop(1, 'rgba(127, 29, 29, 0.95)');
+    hg.addColorStop(0, 'rgba(254, 240, 138, 0.95)');
+    hg.addColorStop(0.14, 'rgba(249, 115, 22, 0.88)');
+    hg.addColorStop(0.55, 'rgba(220, 38, 38, 0.92)');
+    hg.addColorStop(1, 'rgba(127, 29, 29, 0.98)');
 
     ctx.fillStyle = hg;
     ctx.beginPath();
@@ -1777,10 +1948,10 @@ export function renderBattlefieldScene(canvas, state) {
     ctx.stroke();
 
     ctx.fillStyle = '#fde047';
-    for (let i = 0; i < 14; i++) {
+    for (let i = 0; i < 16; i++) {
       const ex = (i * 113 + Math.sin(t + i) * 30) % STAGE_W;
-      const ey = hy - ((t * 28 + i * 19) % 42);
-      const alpha = Math.max(0, 1 - (hy - ey) / 42);
+      const ey = hy - ((t * 28 + i * 19) % 44);
+      const alpha = Math.max(0, 1 - (hy - ey) / 44);
       ctx.globalAlpha = alpha;
       ctx.beginPath();
       ctx.arc(ex, ey, 2.2, 0, Math.PI * 2);
