@@ -1945,6 +1945,3 @@ export function renderBattlefieldScene(canvas, state) {
 
   ctx.restore();
 }
-```[cite: 6, 12]
-
-Save `index.html` and `js/renderer.js`, hard-refresh (`Ctrl + Shift + R` or `Cmd + Shift + R`), and test a battle—if it runs cleanly with all your existing features intact, we can move on to PixiJS Step 2!
